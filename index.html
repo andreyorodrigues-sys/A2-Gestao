@@ -3559,7 +3559,7 @@ body{background:#080a0d;color:var(--text)}
     const status=x=>a2NormStatus(x.status);
     const periodBudgets=budgets.filter(b=>inPeriod(b.created||b.createdAt||b.date));
     const periodAgenda=agenda.filter(a=>inPeriod(a.date||a.scheduledAt||a.createdAt));
-    const periodOrders=orders.filter(o=>inPeriod(a2OrderExecutionDate(o)At||o.created));
+    const periodOrders=orders.filter(o=>inPeriod(a2OrderExecutionDate(o)));
     const completed=periodOrders.filter(o=>['concluida','concluido','finalizado','finalizada'].includes(status(o)));
     const active=periodOrders.filter(o=>!['concluida','concluido','finalizado','finalizada','pago'].includes(status(o)));
     const executing=periodOrders.filter(o=>status(o)==='em execucao');
@@ -3773,7 +3773,7 @@ function overview(){
  let m=ym(),monthLabel=new Date(Number(m.slice(0,4)),Number(m.slice(5,7))-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}),inc=sum(pm().filter(p=>monthOf(p.date)===m),p=>p.amount)+sum(eligibleTx().filter(t=>t.type==='income'&&monthOf(t.date)===m),t=>t.amount),out=sum(eligibleTx().filter(t=>t.type==='expense'&&monthOf(t.date)===m),t=>t.amount),pending=openRec().filter(x=>monthOf(x.r.dueDate||x.r.createdAt||orders.find(o=>String(o.id)===String(x.r.orderId))?.completedAt||orders.find(o=>String(o.id)===String(x.r.orderId))?.created)===m),rec=sum(pending,x=>x.balance),pay=payables.filter(p=>p.status!=='Pago'&&monthOf(p.dueDate||p.createdAt)===m),late=pay.filter(p=>dt(p.dueDate)<iso()),all=acc(),cash=sum(all,balance),future= new Date();future.setDate(future.getDate()+30);let horizon=future.toISOString().slice(0,10);
  let rec30=sum(pending.filter(x=>x.r.dueDate&&dt(x.r.dueDate)>=iso()&&dt(x.r.dueDate)<=horizon),x=>x.balance),pay30=sum(pay.filter(x=>dt(x.dueDate)>=iso()&&dt(x.dueDate)<=horizon),x=>x.amount),exp={},imports=tx().filter(t=>t.source==='bank-import'&&!t.reconciled).slice().reverse().slice(0,12);
  eligibleTx().filter(t=>t.type==='expense'&&monthOf(t.date)===m).forEach(t=>{let k=t.category||'Sem categoria';exp[k]=(exp[k]||0)+Number(t.amount||0)});
- let cat=Object.entries(exp).sort((a,b)=>b[1]-a[1]).slice(0,6),done=orders.filter(o=>o.status==='Concluída'&&monthOf(a2OrderExecutionDate(o)At||o.created)===m),revenue=sum(done,o=>o.totalValue??o.value),direct=0,count=0;
+ let cat=Object.entries(exp).sort((a,b)=>b[1]-a[1]).slice(0,6),done=orders.filter(o=>o.status==='Concluída'&&monthOf(a2OrderExecutionDate(o))===m),revenue=sum(done,o=>o.totalValue??o.value),direct=0,count=0;
  done.forEach(o=>{let c=serviceCosts.find(x=>String(x.serviceId)===String(o.serviceId));if(c){let p=Number(o.totalValue??o.value??0);direct+=Number(c.materials||0)+Number(c.hours||0)*Number(c.hourlyRate||0)+Number(c.other||0)+p*Number(c.feePercent||0)/100;count++}});
  let target=Number(goals.find(g=>g.month===m)?.target||0),html='';
  const box=(label,val)=>'<div class="v7box"><small>'+label+'</small><b>'+fmt(val)+'</b></div>';
