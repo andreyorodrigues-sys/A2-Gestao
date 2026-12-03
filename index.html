@@ -1586,8 +1586,10 @@ const oldHome=renderHome;window.renderHome=function(){oldHome();const h=document
       window.print();
     }catch(error){document.body.classList.remove('a2-print-service-report');console.error('Falha ao gerar PDF dos serviços executados:',error);alert('Não foi possível abrir a impressão em PDF. Tente novamente pelo Safari.');}
   };
-  window.a2CopyReport=function(id){let t=document.getElementById(id)?.innerText||'';navigator.clipboard?.writeText(t).then(()=>showToast()).catch(()=>alert(t));};
-  window.a2SendReportWA=function(){let r=window.a2LastReport;if(!r)return;let phone='';if(r.nome!=='Todos os clientes'){let c=clients.find(x=>x.name===r.nome);phone=c?.phone||''}let text=document.getElementById('rptResult').innerText;let digits=(phone||'').replace(/\D/g,'');window.open('https://wa.me/'+(digits||'')+'?text='+encodeURIComponent(text),'_blank')};
+  // Extrai somente o conteúdo do relatório, nunca os comandos/botões da interface. Compartilhado por copiar e WhatsApp.
+  window.a2GetCleanReportText=function(id){const source=document.getElementById(id);if(!source)return '';const clone=source.cloneNode(true);clone.querySelectorAll('button,.a2-actions,.a2-report-actions,.report-actions,[data-report-actions]').forEach(el=>el.remove());return String(clone.innerText||clone.textContent||'').replace(/\n[ \t]*\n[ \t]*\n/g,'\n\n').trim();};
+  window.a2CopyReport=function(id){const t=window.a2GetCleanReportText(id);if(!t)return;const done=()=>showToast();if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(done).catch(()=>alert(t));else alert(t);};
+  window.a2SendReportWA=function(){const r=window.a2LastReport;if(!r)return;let phone='';if(r.nome!=='Todos os clientes'){const c=clients.find(x=>x.name===r.nome);phone=c?.phone||'';}const text=window.a2GetCleanReportText('rptResult');if(!text){alert('Gere o relatório antes de enviar.');return;}const digits=(phone||'').replace(/\D/g,'');window.open('https://wa.me/'+digits+'?text='+encodeURIComponent(text),'_blank');};
 
   // Financeiro por período e serviço.
   window.renderFinanceReport=function(){
