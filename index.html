@@ -3563,11 +3563,11 @@ body{background:#080a0d;color:var(--text)}
     const executing=periodOrders.filter(o=>status(o)==='em execucao');
     const waiting=periodOrders.filter(o=>status(o)==='aguardando pagamento');
     const paid=periodOrders.filter(o=>status(o)==='pago');
+    // Clientes e veículos do resumo representam atendimentos executados no período.
+    // Orçamentos e agendamentos têm datas próprias e não devem antecipar/duplicar execução.
     const clientIds=new Set(),vehicleIds=new Set();
     const add=(set,id,name)=>{const v=id!=null&&String(id).trim()?String(id):String(name||'').trim().toLocaleLowerCase('pt-BR');if(v)set.add(v);};
     periodOrders.forEach(o=>{add(clientIds,o.clientId,o.client);add(vehicleIds,o.vehicleId,o.car);});
-    periodBudgets.forEach(b=>{add(clientIds,b.clientId,b.name||b.client);add(vehicleIds,b.vehicleId,b.car);});
-    periodAgenda.forEach(a=>{add(clientIds,a.clientId,a.client);add(vehicleIds,a.vehicleId,a.car);});
     const set=(id,n)=>{const el=document.getElementById(id);if(el)el.textContent=String(n);};
     set('homeClients',clientIds.size);
     set('homeVehicles',vehicleIds.size);
