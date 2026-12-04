@@ -2453,16 +2453,13 @@ window.a2V9Ready=true;
     window.scrollTo(0,0);
   }
   function collect(stage){ return inspectionItems.filter((x,i)=>document.getElementById(stage+'Check'+i)?.checked); }
+  // Compatibilidade: qualquer chamada antiga de saveOSData é encaminhada
+  // para o único salvamento oficial da OS, que preserva também executionDate.
   function saveOSData(form,forcedStatus){
-    const d=Object.fromEntries(new FormData(form)); const o=orders.find(x=>x.id===d.id); if(!o)return;
-    o.kmEntry=d.kmEntry||''; o.kmExit=d.kmExit||''; o.km=o.kmEntry; o.notesEntry=d.notesEntry||''; o.notesExit=d.notesExit||''; o.notes=[d.notesEntry,d.notesExit].filter(Boolean).join('\n\n');
-    o.status=forcedStatus||d.status||o.status||'Aguardando check-in';
-    o.inspectionStart={...(o.inspectionStart||{}),checks:collect('start'),photos:collectInspectionPhotos('start'),items:collectInspectionItems('start',o.inspectionStart?.items)};
-    o.inspectionEnd={...(o.inspectionEnd||{}),checks:collect('end'),photos:collectInspectionPhotos('end'),items:collectInspectionItems('end',o.inspectionEnd?.items)};
-    if(o.status==='Concluída') o.completedAt=o.completedAt||new Date().toISOString();
-    if(o.status==='Em execução'&&!o.startedAt)o.startedAt=new Date().toISOString();
-    if(window.a2EnsureOSNumber)window.a2EnsureOSNumber(o);
-    saveAll(); renderOrders(); showToast();
+    if(!form)return false;
+    const d=Object.fromEntries(new FormData(form));
+    if(!window.a2SalvarOS){console.error('A2: função central de salvamento indisponível.');return false;}
+    return window.a2SalvarOS(d.id,forcedStatus||'');
   }
   window.a2DeleteOS=function(id){
     const o=orders.find(x=>String(x.id)===String(id));
