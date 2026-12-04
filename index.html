@@ -3025,9 +3025,21 @@ window.a2V9Ready=true;
       if(candidate.getFullYear()!==Number(dateMatch[1])||candidate.getMonth()!==Number(dateMatch[2])-1||candidate.getDate()!==Number(dateMatch[3])){alert('A data informada não existe.');return false;}
       correctedOpeningDate=dateMatch[3]+'/'+dateMatch[2]+'/'+dateMatch[1];
     }
+    let correctedExecutionDate=o.executionDate||'';
+    if(d.executionDate!==undefined){
+      if(d.executionDate==='') correctedExecutionDate='';
+      else {
+        const executionMatch=String(d.executionDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if(!executionMatch){alert('Informe uma data de execução válida.');return false;}
+        const executionCandidate=new Date(Number(executionMatch[1]),Number(executionMatch[2])-1,Number(executionMatch[3]));
+        if(executionCandidate.getFullYear()!==Number(executionMatch[1])||executionCandidate.getMonth()!==Number(executionMatch[2])-1||executionCandidate.getDate()!==Number(executionMatch[3])){alert('A data de execução informada não existe.');return false;}
+        correctedExecutionDate=String(d.executionDate);
+      }
+    }
     const kmEntry=d.kmEntry!==undefined?d.kmEntry:(d.km!==undefined?d.km:(o.kmEntry??o.km??''));
     const kmExit=d.kmExit!==undefined?d.kmExit:(o.kmExit??'');
     o.created=correctedOpeningDate;
+    o.executionDate=correctedExecutionDate;
     o.kmEntry=kmEntry; o.kmExit=kmExit; o.km=kmEntry;
     if(d.notesEntry!==undefined)o.notesEntry=d.notesEntry;
     if(d.notesExit!==undefined)o.notesExit=d.notesExit;
@@ -3059,7 +3071,7 @@ window.a2V9Ready=true;
       const persisted=JSON.parse(window.a2LocalStorage.getItem('a2orders')||'null');
       const saved=persisted?.find(x=>String(x.id)===oid);
       const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-      if(!saved || String(saved.kmEntry??'')!==String(o.kmEntry??'') || String(saved.kmExit??'')!==String(o.kmExit??'') || !same(saved.inspectionStart?.checks||[],o.inspectionStart?.checks||[]) || !same(saved.inspectionEnd?.checks||[],o.inspectionEnd?.checks||[]) || !same(saved.inspectionStart?.photos||[],o.inspectionStart?.photos||[]) || !same(saved.inspectionEnd?.photos||[],o.inspectionEnd?.photos||[]) || !same(saved.inspectionStart?.items||[],o.inspectionStart?.items||[]) || !same(saved.inspectionEnd?.items||[],o.inspectionEnd?.items||[])){
+      if(!saved || String(saved.executionDate??'')!==String(o.executionDate??'') || String(saved.kmEntry??'')!==String(o.kmEntry??'') || String(saved.kmExit??'')!==String(o.kmExit??'') || !same(saved.inspectionStart?.checks||[],o.inspectionStart?.checks||[]) || !same(saved.inspectionEnd?.checks||[],o.inspectionEnd?.checks||[]) || !same(saved.inspectionStart?.photos||[],o.inspectionStart?.photos||[]) || !same(saved.inspectionEnd?.photos||[],o.inspectionEnd?.photos||[]) || !same(saved.inspectionStart?.items||[],o.inspectionStart?.items||[]) || !same(saved.inspectionEnd?.items||[],o.inspectionEnd?.items||[])){
         alert('ATENÇÃO: o navegador não confirmou o salvamento desta OS. Isso pode ocorrer quando o armazenamento está cheio por causa das fotos. Não feche o aplicativo ainda. Faça uma cópia de segurança dos dados e tente reduzir a quantidade/tamanho das fotos.');
         return false;
       }
