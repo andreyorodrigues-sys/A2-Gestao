@@ -1397,8 +1397,8 @@ renderHome();renderClients();renderVehicles();renderServices();renderFinance();
     const row=sel.closest('.budget-service-row');
     const v=vehicles.find(x=>String(x.id)===String(document.getElementById('budgetVehicle')?.value));
     const sv=services.find(x=>String(x.id)===String(sel.value));
-    if(row&&sv&&v)row.querySelector('.budget-price').value=price(sv,v).toFixed(2);
-    else if(row&&!sel.value)row.querySelector('.budget-price').value='0.00';
+    if(row&&sv&&v){row.querySelector('.budget-price').value=price(sv,v).toFixed(2);const desc=row.querySelector('.budget-service-description-input');if(desc)desc.value=sv.description||'';}
+    else if(row&&!sel.value){row.querySelector('.budget-price').value='0.00';const desc=row.querySelector('.budget-service-description-input');if(desc)desc.value='';}
     a2UpdateBudgetTotal();
   };
   window.a2GetBudgetRows=function(){
