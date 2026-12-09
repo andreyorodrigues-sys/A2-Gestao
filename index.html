@@ -1724,11 +1724,12 @@ const oldHome=renderHome;window.renderHome=function(){oldHome();const h=document
     const v=vehicle||vehicles.find(x=>String(x.id)===String(document.getElementById('budgetVehicle')?.value));
     const cat=v?vehicleCategory2(v):'';
     const list=services.filter(s=>s.active!==false&&cat&&(s.vehicleCategories||A2_VEHICLE_CATS).includes(cat));
-    const arr=(rows&&rows.length)?rows:[{serviceId:'',service:'',value:0}];
+    const arr=(rows&&rows.length)?rows:[{serviceId:'',service:'',value:0,description:''}];
     box.innerHTML=arr.map((r,i)=>{
       const svc=services.find(s=>String(s.id)===String(r.serviceId))||services.find(s=>s.name===r.service);
       const price=svc&&v?servicePrice2(svc,v):Number(r.value||0);
       const value=Number(r.value!==undefined&&r.value!==''?r.value:price||0);
+      const description=r.description!==undefined?r.description:(svc?.description||'');
       return `<div class="budget-service-row">
         <div class="budget-service-col">
           <label>Serviço</label>
@@ -1742,6 +1743,10 @@ const oldHome=renderHome;window.renderHome=function(){oldHome();const h=document
           <input class="budget-service-value budget-price" data-index="${i}" type="number" min="0" step="0.01" value="${value.toFixed(2)}" oninput="a2UpdateBudgetTotal()">
         </div>
         <button type="button" class="mini danger budget-remove" aria-label="Remover serviço" onclick="a2RemoveBudgetService(${i})">×</button>
+        <div class="budget-service-description" style="grid-column:1/-1;width:100%;margin-top:4px">
+          <label>Descrição do que será feito no veículo</label>
+          <textarea class="budget-service-description-input" rows="3" placeholder="Descreva as etapas e os procedimentos incluídos neste serviço...">${esc(description)}</textarea>
+        </div>
       </div>`;
     }).join('');
     a2UpdateBudgetTotal();
@@ -1750,8 +1755,8 @@ const oldHome=renderHome;window.renderHome=function(){oldHome();const h=document
     const v=vehicles.find(x=>x.id===document.getElementById('budgetVehicle')?.value); if(!v){alert('Selecione o cliente e o veículo primeiro.');return;}
     const rows=window.a2GetBudgetRows(); rows.push({serviceId:'',service:'',value:0}); a2RenderBudgetServiceRows(rows,v);
   };
-  window.a2GetBudgetRows=function(){return [...document.querySelectorAll('#budgetServiceRows .budget-service-row')].map(row=>{const s=row.querySelector('.budget-service-select');const val=row.querySelector('.budget-service-value');const svc=services.find(x=>String(x.id)===String(s.value));return {serviceId:s.value,service:svc?.name||'',value:a2Num(val.value)}}).filter(x=>x.serviceId);};
-  window.a2BudgetRowServiceChanged=function(i){const v=vehicles.find(x=>String(x.id)===String(document.getElementById('budgetVehicle')?.value));const row=document.querySelectorAll('#budgetServiceRows .budget-service-row')[i];if(!row||!v)return;const s=services.find(x=>String(x.id)===String(row.querySelector('.budget-service-select')?.value));if(s){row.querySelector('.budget-service-value').value=servicePrice2(s,v).toFixed(2);}a2UpdateBudgetTotal();};
+  window.a2GetBudgetRows=function(){return [...document.querySelectorAll('#budgetServiceRows .budget-service-row')].map(row=>{const s=row.querySelector('.budget-service-select');const val=row.querySelector('.budget-service-value');const svc=services.find(x=>String(x.id)===String(s.value));return {serviceId:s.value,service:svc?.name||'',value:a2Num(val.value),description:row.querySelector('.budget-service-description-input')?.value||''}}).filter(x=>x.serviceId);};
+  window.a2BudgetRowServiceChanged=function(i){const v=vehicles.find(x=>String(x.id)===String(document.getElementById('budgetVehicle')?.value));const row=document.querySelectorAll('#budgetServiceRows .budget-service-row')[i];if(!row)return;const s=services.find(x=>String(x.id)===String(row.querySelector('.budget-service-select')?.value));if(s){if(v)row.querySelector('.budget-service-value').value=servicePrice2(s,v).toFixed(2);const desc=row.querySelector('.budget-service-description-input');if(desc)desc.value=s.description||'';}else{const desc=row.querySelector('.budget-service-description-input');if(desc)desc.value='';}a2UpdateBudgetTotal();};
   window.a2RemoveBudgetService=function(i){const rows=a2GetBudgetRows();rows.splice(i,1);a2RenderBudgetServiceRows(rows);};
   window.a2UpdateBudgetTotal=function(){let total=0;document.querySelectorAll('#budgetServiceRows .budget-service-value').forEach(x=>total+=Number(x.value||0));const el=document.getElementById('budgetTotal');if(el)el.textContent=budgetMoney(total);};
 
@@ -1789,7 +1794,7 @@ const oldHome=renderHome;window.renderHome=function(){oldHome();const h=document
       e.preventDefault(); const v=vehicles.find(x=>x.id===d.vehicleId), c=clients.find(x=>x.id===d.clientId); const rows=a2GetBudgetRows();
       if(!v||!c||!rows.length){alert('Selecione cliente, veículo e pelo menos um serviço.');return;}
       const total=rows.reduce((sum,x)=>sum+Number(x.value||0),0);
-      const o={id:d.id||uid(),clientId:c.id,vehicleId:v.id,name:c.name,car:vehicleLabel(v.id),serviceId:rows[0].serviceId,service:rows.map(x=>x.service).join(' + '),services:rows,value:total,status:d.status,created:new Date().toLocaleDateString('pt-BR')};
+      const previous=budgets.find(x=>String(x.id)===String(d.id));const o={...(previous||{}),id:d.id||uid(),clientId:c.id,vehicleId:v.id,name:c.name,car:vehicleLabel(v.id),serviceId:rows[0].serviceId,service:rows.map(x=>x.service).join(' + '),services:rows,value:total,totalValue:total,status:d.status,created:previous?.created||new Date().toLocaleDateString('pt-BR')};
       const i=budgets.findIndex(x=>x.id===o.id); i>=0?budgets[i]=o:budgets.push(o); saveAll(); go('orcamentos'); showToast(); return;
     }
     return previousSaveForm(e);
