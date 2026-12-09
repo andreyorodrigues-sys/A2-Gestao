@@ -1897,8 +1897,8 @@ const oldHome=renderHome;window.renderHome=function(){oldHome();const h=document
     document.getElementById('budgetVehicleCategory').textContent=cat?'Serviços filtrados pela categoria do veículo.':'Selecione o veículo para carregar a categoria.';
     renderBudgetServiceRows(v,[]);
   };
-  function a2BudgetDateInput(value){if(!value)return '';const raw=String(value).trim();let m=raw.match(/^(\d{2})\\/(\d{2})\\/(\d{4})$/);if(m)return m[3]+'-'+m[2]+'-'+m[1];m=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+'-'+m[2]+'-'+m[3];const d=new Date(raw);return Number.isNaN(d.getTime())?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-  function a2BudgetDateBR(value){if(!value)return '';const raw=String(value).trim();let m=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[3]+'/'+m[2]+'/'+m[1];m=raw.match(/^(\d{2})\\/(\d{2})\\/(\d{4})$/);return m?raw:raw;}
+  function a2BudgetDateInput(value){if(!value)return '';const raw=String(value).trim();let m=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return m[3]+'-'+m[2]+'-'+m[1];m=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+'-'+m[2]+'-'+m[3];const d=new Date(raw);return Number.isNaN(d.getTime())?'':d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  function a2BudgetDateBR(value){if(!value)return '';const raw=String(value).trim();let m=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[3]+'/'+m[2]+'/'+m[1];m=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?raw:raw;}
   function a2NextBudgetNumber(){let max=0;budgets.forEach(x=>{const m=String(x.number||x.budgetNumber||'').match(/^ORC-A2-(\d+)$/i);if(m)max=Math.max(max,Number(m[1])||0)});return 'ORC-A2-'+String(max+1).padStart(4,'0');}
   window.openForm=function(type,id){
     if(type!=='orcamento') return oldOpen(type,id);
