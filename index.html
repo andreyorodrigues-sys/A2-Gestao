@@ -3523,7 +3523,17 @@ body{background:#080a0d;color:var(--text)}
     document.body.appendChild(modal);document.body.style.overflow='hidden';
     modal.querySelector('#a2BudgetPdfBack').onclick=()=>{modal.remove();document.body.style.overflow=previousOverflow||'';};
     const scrollArea=modal.querySelector('.a2-budget-pdf-scroll');
-    requestAnimationFrame(()=>{if(!modal.isConnected)return;try{scrollArea.innerHTML='<div class="a2-budget-pdf-root">'+budgetPdfHtml(b)+'</div>';const previewRoot=scrollArea.querySelector('.a2-budget-pdf-root');if(previewRoot){const scale=Math.min(1,Math.max(.35,(modal.clientWidth-20)/800));previewRoot.style.transform='scale('+scale+')';previewRoot.style.transformOrigin='top center';}}catch(error){console.error('Falha ao abrir prévia do orçamento:',error);scrollArea.innerHTML='<div class="a2-budget-pdf-loading">Não foi possível abrir a prévia. Feche e tente novamente.</div>';}});
+    requestAnimationFrame(()=>{if(!modal.isConnected)return;try{
+      const previewBody=budgetPdfHtml(b);
+      const previewStyle=document.getElementById('a2BudgetPdfStyles')?.textContent||'';
+      const frame=document.createElement('iframe');
+      frame.title='Prévia do orçamento '+number;
+      frame.setAttribute('aria-label','Prévia do orçamento');
+      frame.setAttribute('sandbox','allow-same-origin');
+      frame.style.cssText='display:block;width:100%;height:calc(100vh - 112px);min-height:420px;border:0;background:#fff';
+      frame.srcdoc='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;background:#fff;overflow-x:hidden}.a2-budget-pdf-root{margin:0 auto;transform-origin:top center}</style><style>'+previewStyle.replace(/<\/style/gi,'<\\/style')+'</style></head><body><div class="a2-budget-pdf-root">'+previewBody+'</div></body></html>';
+      scrollArea.replaceChildren(frame);
+    }catch(error){console.error('Falha ao abrir prévia do orçamento:',error);scrollArea.innerHTML='<div class="a2-budget-pdf-loading">Não foi possível abrir a prévia. Feche e tente novamente.</div>';}});
     modal.querySelector('#a2BudgetPdfSend').onclick=async function(){
       const button=this;button.disabled=true;button.textContent='GERANDO PDF...';
       try{
