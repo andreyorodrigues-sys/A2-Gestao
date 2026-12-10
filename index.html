@@ -3503,7 +3503,7 @@ body{background:#080a0d;color:var(--text)}
     const sourceCss=fullHtml.slice(styleStart+7,styleEnd);
     let liveStyle=document.getElementById('a2BudgetPdfStyles');
     if(!liveStyle){liveStyle=document.createElement('style');liveStyle.id='a2BudgetPdfStyles';document.head.appendChild(liveStyle);}
-    liveStyle.textContent=scopeBudgetPdfCss(sourceCss)+'\\n.a2-budget-pdf-root{width:800px;max-width:none;min-width:800px;flex:0 0 auto;background:#fff;color:#202329;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.45;box-sizing:border-box}';
+    liveStyle.textContent=scopeBudgetPdfCss(sourceCss)+'\n.a2-budget-pdf-root{width:800px;max-width:none;min-width:800px;flex:0 0 auto;background:#fff;color:#202329;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.45;box-sizing:border-box}';
     return fullHtml.slice(bodyStart+6,bodyEnd);
   }
     async function makeBudgetPdfBlob(b){
