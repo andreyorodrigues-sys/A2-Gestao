@@ -3572,36 +3572,63 @@ body{background:#080a0d;color:var(--text)}
       priorRender();
       const host=document.getElementById('budgetList');
       if(!host)return;
-      const list=budgets.slice().reverse();
-      [...host.children].forEach((card,index)=>{
-        const b=list[index];if(!b)return;
+      const ordered=budgets.slice().reverse();
+      Array.from(host.children).forEach((card,index)=>{
+        const budget=ordered[index];
+        if(!budget)return;
+        const id=String(budget.id);
+        card.dataset.budgetId=id;
         const actions=card.querySelector('.a2-gerar-os')?.parentElement||card.lastElementChild;
         if(!actions)return;
-        const safeId=String(b.id).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-        let pdf=actions.querySelector('[data-a2-budget-pdf]');
+
+        let pdf=actions.querySelector('[data-a2-budget-action="pdf"]');
         if(!pdf){pdf=document.createElement('button');pdf.type='button';pdf.className='mini';actions.prepend(pdf);}
-        pdf.type='button';pdf.textContent='PDF';pdf.dataset.budgetId=String(b.id);
-        pdf.setAttribute('data-a2-budget-pdf','1');pdf.setAttribute('aria-label','Gerar PDF do orçamento');
-        pdf.setAttribute('onclick',"event.preventDefault();event.stopPropagation();window.a2GenerateBudgetPDF('"+safeId+"')");
-        let send=actions.querySelector('[data-a2-budget-send]')||actions.querySelector('button[onclick*="quickBudgetWA"]');
+        pdf.type='button';pdf.textContent='PDF';pdf.dataset.a2BudgetAction='pdf';pdf.dataset.budgetId=id;
+        pdf.setAttribute('aria-label','Abrir PDF do orçamento');
+
+        let send=actions.querySelector('[data-a2-budget-action="send"]')||actions.querySelector('button[onclick*="quickBudgetWA"]');
         if(!send){send=document.createElement('button');send.type='button';actions.appendChild(send);}
-        send.type='button';send.textContent='Enviar';send.dataset.budgetId=String(b.id);
-        send.setAttribute('data-a2-budget-send','1');send.setAttribute('aria-label','Enviar orçamento');
-        send.setAttribute('onclick',"event.preventDefault();event.stopPropagation();window.a2ShareBudgetWhatsApp('"+safeId+"')");
-        let del=actions.querySelector('[data-a2-budget-delete]');
-        if(!del){del=document.createElement('button');del.type='button';del.className='mini danger';del.textContent='Excluir';del.setAttribute('data-a2-budget-delete','1');actions.appendChild(del);}
-        del.dataset.budgetId=String(b.id);
-        del.setAttribute('onclick',"event.preventDefault();event.stopPropagation();window.a2DeleteBudget('"+safeId+"')");
-        const approval=actions.querySelector('.a2-v9-approve');
-        const openOS=actions.querySelector('.a2-gerar-os');
-        const schedule=actions.querySelector('button[onclick*="a2AgendarSeguro"]');
-        const edit=[...actions.querySelectorAll('button')].find(el=>(el.getAttribute('onclick')||'').includes("openForm('orcamento'"));
-        const ordered=[pdf,send,approval,openOS,schedule,edit,del].filter(Boolean);
-        const known=new Set(ordered);
-        const extras=[...actions.querySelectorAll('button')].filter(el=>!known.has(el));
-        actions.append(...ordered,...extras);
+        send.type='button';send.textContent='Enviar';send.dataset.a2BudgetAction='send';send.dataset.budgetId=id;
+        send.setAttribute('aria-label','Preparar envio do orçamento');
+
+        let del=actions.querySelector('[data-a2-budget-action="delete"]');
+        if(!del){del=document.createElement('button');del.type='button';del.className='mini danger';actions.appendChild(del);}
+        del.type='button';del.textContent='Excluir';del.dataset.a2BudgetAction='delete';del.dataset.budgetId=id;
       });
     };
+  }
+
+  // Delegação em fase de captura: os comandos continuam funcionando mesmo
+  // quando a lista é redesenhada por outra rotina do aplicativo.
+  if(!window.__a2BudgetActionsDelegated){
+    window.__a2BudgetActionsDelegated=true;
+    document.addEventListener('click',function(event){
+      const origin=event.target;
+      const button=origin&&typeof origin.closest==='function'
+        ? origin.closest('#budgetList [data-a2-budget-action]')
+        : null;
+      if(!button)return;
+      event.preventDefault();
+      event.stopPropagation();
+      if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();
+      const id=button.dataset.budgetId;
+      const action=button.dataset.a2BudgetAction;
+      try{
+        if(action==='pdf'){
+          if(typeof window.a2GenerateBudgetPDF!=='function')throw new Error('A função de prévia do orçamento não foi carregada.');
+          window.a2GenerateBudgetPDF(id);
+        }else if(action==='send'){
+          if(typeof window.a2ShareBudgetWhatsApp!=='function')throw new Error('A função de compartilhamento do orçamento não foi carregada.');
+          window.a2ShareBudgetWhatsApp(id);
+        }else if(action==='delete'){
+          if(typeof window.a2DeleteBudget!=='function')throw new Error('A função de exclusão do orçamento não foi carregada.');
+          window.a2DeleteBudget(id);
+        }
+      }catch(error){
+        console.error('A2 Gestão — ação do orçamento:',error);
+        alert(error.message||'Não foi possível executar o comando do orçamento.');
+      }
+    },true);
   }
   try{window.renderBudgets()}catch(e){console.error('Falha ao atualizar ações dos orçamentos:',e)}
 })();
