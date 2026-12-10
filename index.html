@@ -3504,7 +3504,7 @@ body{background:#080a0d;color:var(--text)}
     await loadBudgetPdfLib();
     const wrap=document.createElement('div');wrap.style.position='fixed';wrap.style.left='0';wrap.style.top='0';wrap.style.width='800px';wrap.style.background='#fff';wrap.style.pointerEvents='none';wrap.style.zIndex='2147483646';
     wrap.className='a2-budget-pdf-root';wrap.innerHTML=budgetPdfHtml(b);document.body.appendChild(wrap);
-    try{await new Promise(resolve=>setTimeout(resolve,250));return await html2pdf().set({margin:0,image:{type:'jpeg',quality:.96},html2canvas:{scale:2,useCORS:true,backgroundColor:'#fff',logging:false},jsPDF:{unit:'pt',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy']}}).from(wrap.firstElementChild).toPdf().get('pdf').then(pdf=>pdf.output('blob'));}
+    try{await new Promise(resolve=>setTimeout(resolve,250));return await html2pdf().set({margin:0,image:{type:'jpeg',quality:.96},html2canvas:{scale:2,useCORS:true,backgroundColor:'#fff',logging:false},jsPDF:{unit:'pt',format:'a4',orientation:'portrait'},pagebreak:{mode:['css','legacy'],avoid:['.signature']}}).from(wrap).toPdf().get('pdf').then(pdf=>pdf.output('blob'));}
     finally{wrap.remove();}
   }
   window.a2GenerateBudgetPDF=function(id){
