@@ -3497,7 +3497,7 @@ body{background:#080a0d;color:var(--text)}
     const sourceStyle=parsed.querySelector('style');
     let liveStyle=document.getElementById('a2BudgetPdfStyles');
     if(!liveStyle){liveStyle=document.createElement('style');liveStyle.id='a2BudgetPdfStyles';document.head.appendChild(liveStyle);}
-    liveStyle.textContent=scopeBudgetPdfCss(sourceStyle?sourceStyle.textContent:'')+'\n.a2-budget-pdf-root{width:800px;max-width:none;min-width:800px;flex:0 0 auto;background:#fff;color:#202329;box-sizing:border-box}';
+    liveStyle.textContent=scopeBudgetPdfCss(sourceStyle?sourceStyle.textContent:'')+'\n.a2-budget-pdf-root{width:800px;max-width:none;min-width:800px;flex:0 0 auto;background:#fff;color:#202329;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.45;box-sizing:border-box}';
     return parsed.body.innerHTML;
   }
     async function makeBudgetPdfBlob(b){
@@ -3513,8 +3513,8 @@ body{background:#080a0d;color:var(--text)}
     document.getElementById('a2BudgetPdfModal')?.remove();
     const modal=document.createElement('div');modal.id='a2BudgetPdfModal';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
     const previousOverflow=document.body.style.overflow,number=String(b.number||b.budgetNumber||'—').replace(/^ORC-/i,'');
-    modal.innerHTML='<div class="a2-budget-pdf-wrap"><div class="a2-budget-pdf-toolbar"><button type="button" class="a2-budget-pdf-back" id="a2BudgetPdfBack">← VOLTAR</button><b>ORÇAMENTO Nº '+budgetPdfEscape(number)+'</b><button type="button" class="a2-budget-pdf-send" id="a2BudgetPdfSend">ENVIAR</button></div><div class="a2-budget-pdf-scroll">'+budgetPdfHtml(b)+'</div></div>';
-    document.body.appendChild(modal);document.body.style.overflow='hidden';
+    modal.innerHTML='<div class="a2-budget-pdf-wrap"><div class="a2-budget-pdf-toolbar"><button type="button" class="a2-budget-pdf-back" id="a2BudgetPdfBack">← VOLTAR</button><b>ORÇAMENTO Nº '+budgetPdfEscape(number)+'</b><button type="button" class="a2-budget-pdf-send" id="a2BudgetPdfSend">ENVIAR</button></div><div class="a2-budget-pdf-scroll"><div class="a2-budget-pdf-root">'+budgetPdfHtml(b)+'</div></div></div>';
+    document.body.appendChild(modal);document.body.style.overflow='hidden';const previewRoot=modal.querySelector('.a2-budget-pdf-root');if(previewRoot){const scale=Math.min(1,Math.max(.35,(modal.clientWidth-20)/800)),height=previewRoot.offsetHeight;previewRoot.style.transform='scale('+scale+')';previewRoot.style.transformOrigin='top center';previewRoot.style.marginBottom='-'+Math.round(height*(1-scale))+'px';}
     modal.querySelector('#a2BudgetPdfBack').onclick=()=>{modal.remove();document.body.style.overflow=previousOverflow||'';};
     modal.querySelector('#a2BudgetPdfSend').onclick=async function(){
       const button=this;button.disabled=true;button.textContent='GERANDO PDF...';
