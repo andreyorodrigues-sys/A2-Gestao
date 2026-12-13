@@ -2052,6 +2052,55 @@ window.a2V9Ready=true;
 })();
 </script>
 
+
+<script id="a2-agenda-horarios-disponiveis-v1">
+(function(){
+  const readCfg=()=>{try{return JSON.parse(localStorage.getItem('a2AgendaConfig')||'{}')}catch(e){return {}}};
+  const mins=v=>{if(!/^\d{2}:\d{2}$/.test(String(v||'')))return null;const a=v.split(':').map(Number);return a[0]*60+a[1]};
+  const hhmm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+  const dur=v=>{v=String(v||'').toLowerCase().trim();if(!v)return 0;let t=0,ok=false,m=v.match(/(\d+(?:[.,]\d+)?)\s*h/);if(m){t+=Math.round(Number(m[1].replace(',','.'))*60);ok=true;}m=v.match(/(\d+)\s*(?:min|m)(?![a-z])/);if(m){t+=Number(m[1]);ok=true;}if(!ok&&(m=v.match(/^(\d+)h(\d{1,2})$/))){t=Number(m[1])*60+Number(m[2]);ok=true;}if(!ok&&/^\d+$/.test(v)){t=Number(v);ok=true;}return ok?t:0;};
+  function selectedDuration(){
+    const ids=Array.from(document.querySelectorAll('#agendaServicesList select[name="serviceIds"]')).map(x=>x.value).filter(Boolean);
+    return ids.map(id=>services.find(s=>String(s.id)===String(id))).filter(Boolean).reduce((a,s)=>a+dur(s.time),0);
+  }
+  function appointmentDuration(a){
+    let ids=Array.isArray(a.serviceIds)?a.serviceIds:(Array.isArray(a.services)?a.services.map(x=>x.id):[]);
+    let found=ids.map(id=>services.find(s=>String(s.id)===String(id))).filter(Boolean);
+    if(!found.length&&a.service)found=String(a.service).split(' + ').map(n=>services.find(s=>s.name===n)).filter(Boolean);
+    return found.reduce((a,s)=>a+dur(s.time),0)||30;
+  }
+  function render(){
+    const box=document.getElementById('a2AgendaAvailableSlots');if(!box)return;
+    const cfg=readCfg(),date=document.querySelector('#fields [name="date"]')?.value;
+    const day=date?new Date(date+'T12:00:00').getDay():null,rule=cfg.days?.[day];
+    if(!cfg.active){box.innerHTML='<div class="smallnote">Configure os horários de funcionamento para visualizar os horários disponíveis.</div>';return;}
+    if(!date||!rule?.enabled||cfg.blockedDates?.includes(date)){box.innerHTML='<div class="smallnote">Não há atendimento configurado para esta data.</div>';return;}
+    const duration=selectedDuration()||30,form=document.querySelector('#fields [name="id"]')?.value||'';
+    const open=mins(rule.start),close=mins(rule.end),bs=mins(rule.breakStart),be=mins(rule.breakEnd);
+    if(open===null||close===null){box.innerHTML='';return;}
+    const occupied=agenda.filter(a=>a.date===date&&String(a.id)!==String(form)&&!['Cancelado','Concluído'].includes(a.status)).map(a=>({start:mins(a.time),end:(mins(a.time)??0)+appointmentDuration(a)})).filter(a=>a.start!==null);
+    const slots=[];
+    for(let t=open;t+duration<=close;t+=30){
+      const end=t+duration;
+      if(bs!==null&&be!==null&&t<be&&end>bs)continue;
+      if(occupied.some(a=>t<a.end&&end>a.start))continue;
+      slots.push(hhmm(t));
+    }
+    box.innerHTML='<div class="smallnote" style="margin:8px 0 6px"><b>Horários disponíveis</b> • duração considerada: '+duration+' min'+(selectedDuration()===0?' (estimativa provisória; cadastre o tempo do serviço para maior precisão)':'')+'</div>'+(slots.length?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+slots.map(t=>'<button type="button" class="mini" onclick="a2ChooseAgendaSlot(\''+t+'\')">'+t+'</button>').join('')+'</div>':'<div class="smallnote">Não há horários livres para a duração selecionada nesta data.</div>');
+  }
+  window.a2ChooseAgendaSlot=function(t){const input=document.querySelector('#fields [name="time"]');if(input){input.value=t;input.dispatchEvent(new Event('change',{bubbles:true}));}};
+  const previous=window.openForm;
+  window.openForm=function(type,id){previous(type,id);if(type!=='agenda')return;
+    const wrap=document.querySelector('#fields .a2-agenda-datetime');if(!wrap)return;
+    let box=document.getElementById('a2AgendaAvailableSlots');if(!box){box=document.createElement('div');box.id='a2AgendaAvailableSlots';wrap.insertAdjacentElement('afterend',box);}
+    document.querySelector('#fields [name="date"]')?.addEventListener('change',render);
+    document.querySelector('#fields [name="time"]')?.addEventListener('change',render);
+    document.getElementById('agendaServicesList')?.addEventListener('change',render);
+    render();
+  };
+})();
+</script>
+
 </body></html>`;
     popup.document.open();
     popup.document.write(html);
