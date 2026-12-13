@@ -2423,35 +2423,128 @@ window.a2V9Ready=true;
 'use strict';
 const KEY='a2AgendaConfig';
 const read=()=>{try{return JSON.parse(window.a2LocalStorage.getItem(KEY)||'null')}catch(e){return null}};
-const defaults=()=>({week:{1:{open:'08:00',close:'18:00',breakStart:'12:00',breakEnd:'13:00'},2:{open:'08:00',close:'18:00',breakStart:'12:00',breakEnd:'13:00'},3:{open:'08:00',close:'18:00',breakStart:'12:00',breakEnd:'13:00'},4:{open:'08:00',close:'18:00',breakStart:'12:00',breakEnd:'13:00'},5:{open:'08:00',close:'18:00',breakStart:'12:00',breakEnd:'13:00'},6:null,0:null},blocked:[],slotMinutes:30});
-let cfg=read()||defaults();
+const emptyWeek=()=>({0:null,1:null,2:null,3:null,4:null,5:null,6:null});
+let cfg=read()||{week:emptyWeek(),blocked:[],slotMinutes:30,configured:false};
+if(!cfg.week)cfg.week=emptyWeek();
+if(!Array.isArray(cfg.blocked))cfg.blocked=[];
+if(!Number.isFinite(Number(cfg.slotMinutes)))cfg.slotMinutes=30;
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-const parseTime=t=>{const m=String(t||'').match(/^(\d{2}):(\d{2})$/);return m?+m[1]*60+(+m[2]):null};
+const parseTime=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?+m[1]*60+(+m[2]):null};
 const fmt=m=>pad(Math.floor(m/60))+':'+pad(m%60);
-const duration=s=>{let t=String(s?.time||'').toLowerCase().replace(',','.');let h=t.match(/(\d+(?:\.\d+)?)\s*h/),min=t.match(/(\d+)\s*(?:min|m)\b/);let total=h?Math.round(parseFloat(h[1])*60):0;if(h&&String(s.time).match(/h\s*\d+/i)){let x=String(s.time).match(/h\s*(\d+)/i);if(x)total=Math.floor(parseFloat(h[1]))*60+(+x[1]);}if(min)total+=+min[1];if(!total&&/^\d+$/.test(t))total=+t;return total||60};
-const active=a=>!['cancelado','concluido','concluída','concluida'].includes(String(a.status||'').toLowerCase());
-function appointments(date){return (window.agenda||[]).filter(a=>a.date===date&&active(a)).map(a=>{let mins=0;let ids=a.serviceIds||[];if(ids.length)mins=ids.reduce((n,id)=>n+duration((window.services||[]).find(s=>String(s.id)===String(id))),0);else{const names=String(a.service||'').split(' + ');mins=names.reduce((n,name)=>n+duration((window.services||[]).find(s=>s.name===name)),0)}return {start:parseTime(a.time)||0,end:(parseTime(a.time)||0)+(mins||60)}}).sort((a,b)=>a.start-b.start)}
-function slots(date,serviceId){const day=new Date(date+'T12:00:00').getDay(),w=cfg.week?.[day];if(!w||cfg.blocked?.includes(date))return[];const start=parseTime(w.open),end=parseTime(w.close),bs=parseTime(w.breakStart),be=parseTime(w.breakEnd);if(start===null||end===null||end<=start)return[];const svc=(window.services||[]).find(s=>String(s.id)===String(serviceId));const need=svc?duration(svc):60,step=Math.max(15,Number(cfg.slotMinutes)||30),busy=appointments(date),out=[];for(let t=start;t+need<=end;t+=step){if(bs!==null&&be!==null&&t<be&&t+need>bs)continue;if(busy.some(x=>t<x.end&&t+need>x.start))continue;out.push(fmt(t))}return out}
+const norm=s=>String(s||'').trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+function duration(service){
+ if(!service)return 60;
+ const raw=String(service.time??service.duration??'').trim().toLowerCase().replace(',','.');
+ if(!raw)return 60;
+ let total=0,found=false;
+ const hm=raw.match(/(\d+(?:\.\d+)?)\s*h(?:\s*(\d{1,2}))?/);
+ if(hm){total=Math.round(parseFloat(hm[1])*60)+(Number(hm[2])||0);found=true}
+ const mm=raw.match(/(\d+(?:\.\d+)?)\s*(?:minutos|min|mins)\b/);
+ if(mm){total+=Math.round(parseFloat(mm[1]));found=true}
+ if(!found){const numeric=raw.match(/^(\d+(?:\.\d+)?)$/);if(numeric){total=Math.round(+numeric[1]);found=true}}
+ return found&&total>0&&total<=1440?total:60;
+}
+const active=a=>!['cancelado','cancelada','concluido','concluida','finalizado','finalizada'].includes(norm(a.status));
+function serviceForName(name){const n=norm(name);return (window.services||[]).find(s=>norm(s.name)===n)}
+function appointmentDuration(a){
+ const ids=Array.isArray(a.serviceIds)?a.serviceIds:[];
+ if(ids.length){const matched=ids.map(id=>(window.services||[]).find(s=>String(s.id)===String(id))).filter(Boolean);if(matched.length)return matched.reduce((sum,s)=>sum+duration(s),0)}
+ const names=String(a.service||'').split(/\s*\+\s*/).filter(Boolean),matched=names.map(serviceForName).filter(Boolean);
+ if(matched.length)return matched.reduce((sum,s)=>sum+duration(s),0);
+ return duration({time:a.duration||a.estimatedTime||''});
+}
+function appointments(date){
+ return (window.agenda||[]).filter(a=>String(a.dateKey||a.date||'').slice(0,10)===date&&active(a)).map(a=>{
+ const start=parseTime(a.time||a.startTime);return start===null?null:{start,end:start+appointmentDuration(a)};
+ }).filter(Boolean).sort((a,b)=>a.start-b.start);
+}
+function slots(date,serviceId){
+ if(!cfg.configured||cfg.blocked.includes(date))return [];
+ const day=new Date(date+'T12:00:00').getDay(),w=cfg.week[day];
+ if(!w||!w.open||!w.close)return [];
+ const start=parseTime(w.open),end=parseTime(w.close),bs=w.breakStart?parseTime(w.breakStart):null,be=w.breakEnd?parseTime(w.breakEnd):null;
+ if(start===null||end===null||end<=start)return [];
+ const selected=(window.services||[]).find(s=>String(s.id)===String(serviceId));
+ const activeServices=(window.services||[]).filter(s=>s.active!==false);
+ const need=selected?duration(selected):(activeServices.length?Math.min(...activeServices.map(duration)):60);
+ const step=Math.max(15,Math.min(120,Number(cfg.slotMinutes)||30)),busy=appointments(date),out=[];
+ for(let t=start;t+need<=end;t+=step){
+  if(bs!==null&&be!==null&&t<be&&t+need>bs)continue;
+  if(busy.some(x=>t<x.end&&t+need>x.start))continue;
+  out.push(fmt(t));
+ }
+ return out;
+}
 function save(){window.a2LocalStorage.setItem(KEY,JSON.stringify(cfg));if(typeof window.saveAll==='function')window.saveAll()}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-const style=document.createElement('style');style.textContent='.a2cal{background:#171a1f;border:1px solid #303640;border-radius:14px;padding:13px;margin:12px 0 16px}.a2cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.a2cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}.a2cal-day,.a2cal-week{min-width:0;text-align:center;padding:8px 1px;border-radius:8px;font-size:11px}.a2cal-week{color:var(--muted);font-weight:700}.a2cal-day{background:#242a31;color:#9ca3af}.a2cal-day.free{background:#173c2c;color:#8ce0ac}.a2cal-day.busy{background:#3a2929;color:#efaaaa}.a2cal-day.today{outline:1px solid #e8751b}.a2cal-legend{font-size:10px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-top:9px}.a2cal-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.a2cal-actions button{flex:1}.a2cal small{color:var(--muted)}.a2cal-settings{margin:10px 0;padding:12px;background:#171a1f;border:1px solid #303640;border-radius:12px}.a2cal-settings .a2cal-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.a2cal-settings label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;margin:7px 0}.a2cal-settings input,.a2cal-settings select{padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}';
+const style=document.createElement('style');
+style.textContent='.a2cal{background:#171a1f;border:1px solid #303640;border-radius:14px;padding:13px;margin:12px 0 16px}.a2cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.a2cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}.a2cal-day,.a2cal-week{min-width:0;text-align:center;padding:8px 1px;border-radius:8px;font-size:11px}.a2cal-week{color:var(--muted);font-weight:700}.a2cal-day{background:#242a31;color:#9ca3af}.a2cal-day.free{background:#173c2c;color:#8ce0ac}.a2cal-day.busy{background:#3a2929;color:#efaaaa}.a2cal-day.today{outline:1px solid #e8751b}.a2cal-legend{font-size:10px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-top:9px}.a2cal-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.a2cal-actions button{flex:1}.a2cal small{color:var(--muted)}.a2cal-settings{margin:10px 0;padding:12px;background:#171a1f;border:1px solid #303640;border-radius:12px}.a2cal-settings .a2cal-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.a2cal-settings label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;margin:7px 0}.a2cal-settings input,.a2cal-settings select{padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}';
 document.head.appendChild(style);
 let month=new Date();month.setDate(1);
-function renderCalendar(targetId,compact){const el=document.getElementById(targetId);if(!el)return;const first=new Date(month.getFullYear(),month.getMonth(),1),offset=first.getDay(),days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();let html='<div class="a2cal-head"><button class="mini" onclick="a2CalMove(-1)">‹</button><b>'+first.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})+'</b><button class="mini" onclick="a2CalMove(1)">›</button></div><div class="a2cal-grid">'+['D','S','T','Q','Q','S','S'].map(x=>'<div class="a2cal-week">'+x+'</div>').join('');for(let i=0;i<offset;i++)html+='<div></div>';for(let d=1;d<=days;d++){let date=key(new Date(first.getFullYear(),first.getMonth(),d)),available=slots(date).length>0,has=appointments(date).length>0;html+='<div class="a2cal-day '+(available?'free':has?'busy':'')+' '+(date===key(new Date())?'today':'')+'">'+d+'</div>'}html+='</div><div class="a2cal-legend"><span>● Disponibilidade calculada</span><span>● Sem horário compatível</span></div>';if(!cfg.configured)html+='<small>Configure seu expediente para calcular a disponibilidade corretamente.</small>';if(!compact)html+='<div class="a2cal-actions"><button class="secondary" onclick="a2AgendaSettings()">Configurar expediente</button><button class="secondary" onclick="a2PublicCalendar()">Visualizar calendário do cliente</button></div>';el.innerHTML=html}
+function availableForDay(date){const ss=(window.services||[]).filter(s=>s.active!==false);return ss.length?ss.some(s=>slots(date,s.id).length>0):slots(date).length>0}
+function renderCalendar(targetId,compact){
+ const el=document.getElementById(targetId);if(!el)return;
+ const first=new Date(month.getFullYear(),month.getMonth(),1),offset=first.getDay(),days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
+ let html='<div class="a2cal-head"><button class="mini" onclick="a2CalMove(-1)">‹</button><b>'+first.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})+'</b><button class="mini" onclick="a2CalMove(1)">›</button></div><div class="a2cal-grid">'+['D','S','T','Q','Q','S','S'].map(x=>'<div class="a2cal-week">'+x+'</div>').join('');
+ for(let i=0;i<offset;i++)html+='<div></div>';
+ for(let d=1;d<=days;d++){const date=key(new Date(first.getFullYear(),first.getMonth(),d)),available=availableForDay(date),has=appointments(date).length>0;html+='<div class="a2cal-day '+(available?'free':has?'busy':'')+' '+(date===key(new Date())?'today':'')+'">'+d+'</div>'}
+ html+='</div><div class="a2cal-legend"><span>● Há horário compatível</span><span>● Sem horário compatível</span></div>';
+ if(!cfg.configured)html+='<small>Configure seu expediente para calcular a disponibilidade. Nenhum horário padrão foi ativado.</small>';
+ if(!compact)html+='<div class="a2cal-actions"><button class="secondary" onclick="a2AgendaSettings()">Configurar expediente</button><button class="secondary" onclick="a2PublicCalendar()">Compartilhar dias disponíveis no WhatsApp</button></div>';
+ el.innerHTML=html;
+}
+function renderHomeCalendar(){
+ let el=document.getElementById('a2HomeCalendar');
+ if(!el){const home=document.getElementById('home'),anchor=home?.querySelector('.a2-resumo-grid');if(!home||!anchor)return;el=document.createElement('div');el.id='a2HomeCalendar';el.className='a2cal';el.innerHTML='<b>CALENDÁRIO DE DISPONIBILIDADE</b>';anchor.insertAdjacentElement('afterend',el)}
+ renderCalendar('a2HomeCalendar',true);
+}
+function renderAgendaPanel(){
+ const section=document.getElementById('agenda');if(!section)return;
+ let box=document.getElementById('a2AgendaCalendar');
+ if(!box){box=document.createElement('div');box.id='a2AgendaCalendar';box.className='a2cal';const list=document.getElementById('agendaList');list?.insertAdjacentElement('beforebegin',box)}
+ renderCalendar('a2AgendaCalendar',false);
+}
 window.a2CalMove=function(n){month=new Date(month.getFullYear(),month.getMonth()+n,1);renderCalendar('a2HomeCalendar',true);renderCalendar('a2AgendaCalendar',false)};
-function renderHome(){let el=document.getElementById('a2HomeCalendar');if(!el){const home=document.getElementById('home'),anchor=home?.querySelector('.hero-kpi');if(!home||!anchor)return;el=document.createElement('div');el.id='a2HomeCalendar';el.className='a2cal';el.innerHTML='<b>CALENDÁRIO DE DISPONIBILIDADE</b>';anchor.insertAdjacentElement('afterend',el)}renderCalendar('a2HomeCalendar',true)}
-function renderAgendaPanel(){let section=document.getElementById('agenda');if(!section)return;let box=document.getElementById('a2AgendaCalendar');if(!box){box=document.createElement('div');box.id='a2AgendaCalendar';box.className='a2cal';const list=document.getElementById('agendaList');list?.insertAdjacentElement('beforebegin',box)}renderCalendar('a2AgendaCalendar',false)}
-window.a2AgendaSettings=function(){const names=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];let html='<div class="a2cal-settings"><b>EXPEDIENTE SEMANAL</b><p><small>Defina os horários reais de atendimento. Dias desativados não terão disponibilidade.</small></p>';names.forEach((name,i)=>{const w=cfg.week[i];html+='<label><input type="checkbox" id="a2wd'+i+'" '+(w?'checked':'')+'> '+name+'</label><div class="a2cal-row"><label>Abertura<input type="time" id="a2wo'+i+'" value="'+(w?.open||'08:00')+'"></label><label>Fechamento<input type="time" id="a2wc'+i+'" value="'+(w?.close||'18:00')+'"></label><label>Início almoço<input type="time" id="a2wb'+i+'" value="'+(w?.breakStart||'12:00')+'"></label><label>Fim almoço<input type="time" id="a2we'+i+'" value="'+(w?.breakEnd||'13:00')+'"></label></div>'});html+='<label>Intervalo entre horários<select id="a2step"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">60 minutos</option></select></label><label>Datas bloqueadas (AAAA-MM-DD, separadas por vírgula)<input id="a2blocked" value="'+esc((cfg.blocked||[]).join(', '))+'"></label><div class="a2cal-actions"><button class="primary" onclick="a2SaveAgendaSettings()">Salvar expediente</button></div></div>';let old=document.getElementById('a2AgendaSettingsBox');if(old)old.remove();let div=document.createElement('div');div.id='a2AgendaSettingsBox';div.innerHTML=html;document.getElementById('agenda')?.insertBefore(div,document.getElementById('agendaList'));document.getElementById('a2step').value=String(cfg.slotMinutes||30);div.scrollIntoView({behavior:'smooth',block:'start'})};
-window.a2SaveAgendaSettings=function(){for(let i=0;i<7;i++){if(document.getElementById('a2wd'+i).checked){const open=document.getElementById('a2wo'+i).value,close=document.getElementById('a2wc'+i).value,bs=document.getElementById('a2wb'+i).value,be=document.getElementById('a2we'+i).value;if(!open||!close||parseTime(close)<=parseTime(open)){alert('Confira os horários de abertura e fechamento.');return}if(bs&&be&&parseTime(be)<=parseTime(bs)){alert('Confira o intervalo de almoço.');return}cfg.week[i]={open,close,breakStart:bs,breakEnd:be}}else cfg.week[i]=null}cfg.slotMinutes=+document.getElementById('a2step').value;cfg.blocked=(document.getElementById('a2blocked').value||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));cfg.configured=true;save();document.getElementById('a2AgendaSettingsBox')?.remove();renderHome();renderAgendaPanel();alert('Expediente salvo. A disponibilidade foi recalculada.');};
-window.a2PublicCalendar=function(){if(!cfg.configured){alert('Configure o expediente antes de compartilhar a disponibilidade.');window.a2AgendaSettings();return}const svc=(window.services||[]).filter(s=>s.active!==false);let html='<div style="font-family:Arial;padding:18px;color:#222"><h2>A2 Estética Automotiva</h2><p>Consulte os dias e horários disponíveis. A confirmação depende da validação do agendamento.</p><label>Serviço <select id="svc">'+svc.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></label><label>Mês <input id="m" type="month" value="'+key(new Date()).slice(0,7)+'"></label><div id="out"></div></div>';let w=window.open('','_blank');if(!w){alert('Permita a abertura de janelas para visualizar o calendário.');return}w.document.write('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Disponibilidade A2</title></head><body>'+html+'</body></html>');w.document.close();const script=w.document.createElement('script');script.textContent='const busy='+JSON.stringify((window.agenda||[]).filter(active).map(a=>({date:a.date,time:a.time,service:a.service,serviceIds:a.serviceIds||[]})))+';const cfg='+JSON.stringify(cfg)+';const svcs='+JSON.stringify(svc.map(s=>({id:s.id,time:s.time})))+';document.getElementById("m").onchange=draw;document.getElementById("svc").onchange=draw;function draw(){let m=document.getElementById("m").value,svc=svcs.find(s=>String(s.id)===document.getElementById("svc").value),mins=60,t=String(svc?.time||"").toLowerCase(),h=t.match(/(\\d+(?:\\.\\d+)?)\\s*h/),mi=t.match(/(\\d+)\\s*(?:min|m)\\b/);if(h)mins=Math.round(parseFloat(h[1])*60);if(mi)mins+=+mi[1];let [y,mo]=m.split("-").map(Number),n=new Date(y,mo,0).getDate(),out="<h3>Dias disponíveis</h3><ul>";for(let d=1;d<=n;d++){let date=y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"),w=cfg.week[new Date(date+"T12:00:00").getDay()];if(!w||cfg.blocked.includes(date))continue;let st=+w.open.slice(0,2)*60+ +w.open.slice(3),en=+w.close.slice(0,2)*60+ +w.close.slice(3),bs=+w.breakStart.slice(0,2)*60+ +w.breakStart.slice(3),be=+w.breakEnd.slice(0,2)*60+ +w.breakEnd.slice(3),ok=false;for(let x=st;x+mins<=en;x+=cfg.slotMinutes){if(x<be&&x+mins>bs)continue;let clash=busy.some(a=>{if(a.date!==date)return false;let start=+a.time.slice(0,2)*60+ +a.time.slice(3),duration=60;let ids=a.serviceIds||[];if(ids.length)duration=ids.reduce((sum,id)=>{let z=svcs.find(v=>String(v.id)===String(id));return sum+(z?60:60)},0);return x<start+duration&&x+mins>start});if(!clash){ok=true;break}}if(ok)out+="<li>"+date+"</li>"}document.getElementById("out").innerHTML=out+"</ul>"}draw();';w.document.body.appendChild(script);};
-const oldHome=window.renderHome;window.renderHome=function(){oldHome();renderHome()};
-const oldRefresh=window.refresh;window.refresh=function(id){oldRefresh(id);if(id==='agenda')renderAgendaPanel();if(id==='home')renderHome()};
-const origSave=window.saveForm;window.saveForm=async function(e){await origSave(e);renderHome();renderAgendaPanel()};
-const origStatus=window.a2AgendaStatus;window.a2AgendaStatus=function(id){origStatus(id);renderHome();renderAgendaPanel()};
-const origDelete=window.a2DeleteAgenda;window.a2DeleteAgenda=function(id){origDelete(id);renderHome();renderAgendaPanel()};
-window.a2AgendaAvailability={slots:slots,duration:duration};
-document.addEventListener('DOMContentLoaded',()=>{renderHome();renderAgendaPanel()});
+window.a2AgendaSettings=function(){
+ const names=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+ let html='<div class="a2cal-settings"><b>EXPEDIENTE SEMANAL</b><p><small>Marque somente os dias em que você realmente atende. Horários sugeridos são apenas campos editáveis.</small></p>';
+ names.forEach((name,i)=>{const w=cfg.week[i]||{};html+='<label><input type="checkbox" id="a2wd'+i+'" '+(cfg.week[i]?'checked':'')+'> '+name+'</label><div class="a2cal-row"><label>Abertura<input type="time" id="a2wo'+i+'" value="'+(w.open||'08:00')+'"></label><label>Fechamento<input type="time" id="a2wc'+i+'" value="'+(w.close||'18:00')+'"></label><label>Início almoço<input type="time" id="a2wb'+i+'" value="'+(w.breakStart||'')+'"></label><label>Fim almoço<input type="time" id="a2we'+i+'" value="'+(w.breakEnd||'')+'"></label></div>'});
+ html+='<label>Intervalo entre horários<select id="a2step"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">60 minutos</option></select></label><label>Folgas e bloqueios (AAAA-MM-DD, separados por vírgula)<input id="a2blocked" value="'+esc(cfg.blocked.join(', '))+'"></label><div class="a2cal-actions"><button class="primary" onclick="a2SaveAgendaSettings()">Salvar expediente</button></div></div>';
+ document.getElementById('a2AgendaSettingsBox')?.remove();const div=document.createElement('div');div.id='a2AgendaSettingsBox';div.innerHTML=html;
+ const section=document.getElementById('agenda');if(section)section.insertBefore(div,document.getElementById('a2AgendaCalendar')?.nextSibling||document.getElementById('agendaList'));
+ document.getElementById('a2step').value=String(cfg.slotMinutes||30);div.scrollIntoView({behavior:'smooth',block:'start'});
+};
+window.a2SaveAgendaSettings=function(){
+ const next=emptyWeek();
+ for(let i=0;i<7;i++)if(document.getElementById('a2wd'+i).checked){
+  const open=document.getElementById('a2wo'+i).value,close=document.getElementById('a2wc'+i).value,bs=document.getElementById('a2wb'+i).value,be=document.getElementById('a2we'+i).value,a=parseTime(open),b=parseTime(close);
+  if(a===null||b===null||b<=a){alert('Confira os horários de abertura e fechamento.');return}
+  if((bs&&!be)||(!bs&&be)){alert('Preencha os dois horários do almoço ou deixe ambos vazios.');return}
+  if(bs&&be){const x=parseTime(bs),y=parseTime(be);if(x===null||y===null||y<=x||x<a||y>b){alert('O intervalo de almoço precisa estar dentro do expediente.');return}}
+  next[i]={open,close,breakStart:bs,breakEnd:be};
+ }
+ if(!Object.values(next).some(Boolean)){alert('Ative pelo menos um dia de atendimento.');return}
+ cfg.week=next;cfg.slotMinutes=Number(document.getElementById('a2step').value)||30;
+ cfg.blocked=[...new Set((document.getElementById('a2blocked').value||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))];cfg.configured=true;
+ save();document.getElementById('a2AgendaSettingsBox')?.remove();renderHomeCalendar();renderAgendaPanel();alert('Expediente salvo. A disponibilidade foi recalculada.');
+};
+window.a2PublicCalendar=function(){
+ if(!cfg.configured){alert('Configure o expediente antes de compartilhar os dias disponíveis.');window.a2AgendaSettings();return}
+ const ss=(window.services||[]).filter(s=>s.active!==false),dates=[];
+ for(let i=0;i<45;i++){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);const date=key(d);if(ss.length?ss.some(s=>slots(date,s.id).length>0):slots(date).length>0)dates.push(date)}
+ const list=dates.length?dates.map(x=>new Date(x+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})).join(', '):'Nenhum dia disponível nos próximos 45 dias.';
+ const message='Olá! Estes são os dias em que a A2 Estética Automotiva tem disponibilidade no momento: '+list+'. A disponibilidade pode mudar; envie o serviço desejado para confirmarmos o melhor horário. Não é só estética, é experiência.';
+ window.open('https://wa.me/?text='+encodeURIComponent(message),'_blank','noopener');
+};
+const oldHome=window.renderHome;if(typeof oldHome==='function')window.renderHome=function(){oldHome.apply(this,arguments);renderHomeCalendar()};
+const oldRefresh=window.refresh;if(typeof oldRefresh==='function')window.refresh=function(id){oldRefresh.apply(this,arguments);if(id==='agenda')renderAgendaPanel();if(id==='home')renderHomeCalendar()};
+const oldSaveForm=window.saveForm;if(typeof oldSaveForm==='function')window.saveForm=async function(){const result=await oldSaveForm.apply(this,arguments);renderHomeCalendar();renderAgendaPanel();return result};
+const oldStatus=window.a2AgendaStatus;if(typeof oldStatus==='function')window.a2AgendaStatus=function(){const result=oldStatus.apply(this,arguments);renderHomeCalendar();renderAgendaPanel();return result};
+const oldDelete=window.a2DeleteAgenda;if(typeof oldDelete==='function')window.a2DeleteAgenda=function(){const result=oldDelete.apply(this,arguments);renderHomeCalendar();renderAgendaPanel();return result};
+window.a2AgendaAvailability={slots,duration,appointments};
+function initialize(){renderHomeCalendar();renderAgendaPanel()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize,{once:true});else initialize();
 })();
 </script>
 <script type="application/x-a2-deferred">
