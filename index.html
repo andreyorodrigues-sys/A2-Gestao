@@ -1999,6 +1999,7 @@ window.a2V9Ready=true;
   function durationMinutes(value){
     const v=String(value||'').toLowerCase().trim();if(!v)return 0;
     let total=0,found=false,m;
+    const compact=v.match(/^(\d+)h(\d{1,2})$/);if(compact)return Number(compact[1])*60+Number(compact[2]);
     const h=v.match(/(\d+(?:[.,]\d+)?)\s*h/);if(h){total+=Math.round(Number(h[1].replace(',','.'))*60);found=true;}
     const min=v.match(/(\d+)\s*(?:min|m)(?![a-z])/);if(min){total+=Number(min[1]);found=true;}
     if(!found){const compact=v.match(/^(\d+)h(\d{1,2})$/);if(compact){total=Number(compact[1])*60+Number(compact[2]);found=true;}}
@@ -2058,7 +2059,7 @@ window.a2V9Ready=true;
   const readCfg=()=>{try{return JSON.parse(localStorage.getItem('a2AgendaConfig')||'{}')}catch(e){return {}}};
   const mins=v=>{if(!/^\d{2}:\d{2}$/.test(String(v||'')))return null;const a=v.split(':').map(Number);return a[0]*60+a[1]};
   const hhmm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-  const dur=v=>{v=String(v||'').toLowerCase().trim();if(!v)return 0;let t=0,ok=false,m=v.match(/(\d+(?:[.,]\d+)?)\s*h/);if(m){t+=Math.round(Number(m[1].replace(',','.'))*60);ok=true;}m=v.match(/(\d+)\s*(?:min|m)(?![a-z])/);if(m){t+=Number(m[1]);ok=true;}if(!ok&&(m=v.match(/^(\d+)h(\d{1,2})$/))){t=Number(m[1])*60+Number(m[2]);ok=true;}if(!ok&&/^\d+$/.test(v)){t=Number(v);ok=true;}return ok?t:0;};
+  const dur=v=>{v=String(v||'').toLowerCase().trim();if(!v)return 0;let t=0,ok=false,m=v.match(/^(\d+)h(\d{1,2})$/);if(m)return Number(m[1])*60+Number(m[2]);m=v.match(/(\d+(?:[.,]\d+)?)\s*h/);if(m){t+=Math.round(Number(m[1].replace(',','.'))*60);ok=true;}m=v.match(/(\d+)\s*(?:min|m)(?![a-z])/);if(m){t+=Number(m[1]);ok=true;}if(!ok&&(m=v.match(/^(\d+)h(\d{1,2})$/))){t=Number(m[1])*60+Number(m[2]);ok=true;}if(!ok&&/^\d+$/.test(v)){t=Number(v);ok=true;}return ok?t:0;};
   function selectedDuration(){
     const ids=Array.from(document.querySelectorAll('#agendaServicesList select[name="serviceIds"]')).map(x=>x.value).filter(Boolean);
     return ids.map(id=>services.find(s=>String(s.id)===String(id))).filter(Boolean).reduce((a,s)=>a+dur(s.time),0);
