@@ -1948,110 +1948,7 @@ window.a2V9Ready=true;
 
 
 
-<script id="a2-agenda-automatica-v1">
-(function(){
-  const KEY='a2AgendaConfig';
-  const dayNames=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
-  const blankDay=()=>({enabled:false,start:'08:00',end:'18:00',breakStart:'12:00',breakEnd:'13:00'});
-  function readConfig(){
-    try{
-      const raw=JSON.parse(localStorage.getItem(KEY)||'{}');
-      const days={};
-      dayNames.forEach((n,i)=>days[i]={...blankDay(),...(raw.days?.[i]||{})});
-      return {active:!!raw.active,days,blockedDates:Array.isArray(raw.blockedDates)?raw.blockedDates:[]};
-    }catch(e){return {active:false,days:Object.fromEntries(dayNames.map((n,i)=>[i,blankDay()])),blockedDates:[]};}
-  }
-  let cfg=readConfig();
-  const escHtml=v=>typeof esc==='function'?esc(v):String(v??'');
-  window.a2ToggleAgendaSettings=function(){
-    const panel=document.getElementById('a2AgendaSettingsPanel');if(!panel)return;
-    if(panel.style.display!=='none'&&panel.innerHTML){panel.style.display='none';return;}
-    cfg=readConfig();
-    panel.innerHTML='<h3 style="margin:0 0 5px">Horário de funcionamento</h3><p class="smallnote">Configure os dias e horários em que a A2 recebe veículos. Os horários serão usados para validar novos agendamentos.</p>'+
-      dayNames.map((name,i)=>{const d=cfg.days[i];return '<div style="padding:10px 0;border-bottom:1px solid var(--line)"><label style="display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--text)"><input type="checkbox" name="day_enabled_'+i+'" '+(d.enabled?'checked':'')+' style="width:auto"> <b>'+name+'</b></label><div class="grid2"><label>Abre<input type="time" name="day_start_'+i+'" value="'+escHtml(d.start)+'"></label><label>Fecha<input type="time" name="day_end_'+i+'" value="'+escHtml(d.end)+'"></label><label>Início do intervalo<input type="time" name="day_breakStart_'+i+'" value="'+escHtml(d.breakStart)+'"></label><label>Fim do intervalo<input type="time" name="day_breakEnd_'+i+'" value="'+escHtml(d.breakEnd)+'"></label></div></div>';}).join('')+
-      '<label>Datas sem atendimento (uma data por linha, formato AAAA-MM-DD)<textarea name="blockedDates" placeholder="2026-12-25">'+cfg.blockedDates.map(escHtml).join('\n')+'</textarea></label>'+
-      '<button class="primary" type="button" onclick="a2SaveAgendaSettings()">SALVAR HORÁRIOS</button><button class="secondary" type="button" onclick="a2ToggleAgendaSettings()">FECHAR</button>';
-    panel.style.display='block';
-  };
-  window.a2SaveAgendaSettings=function(){
-    const p=document.getElementById('a2AgendaSettingsPanel');if(!p)return;
-    const days={};
-    dayNames.forEach((n,i)=>{
-      const get=k=>p.querySelector('[name="day_'+k+'_'+i+'"]')?.value||'';
-      days[i]={enabled:!!p.querySelector('[name="day_enabled_'+i+'"]')?.checked,start:get('start'),end:get('end'),breakStart:get('breakStart'),breakEnd:get('breakEnd')};
-      const d=days[i];
-      if(d.enabled&&(!d.start||!d.end||d.start>=d.end)){alert('Confira os horários de abertura e fechamento de '+n+'.');return;}
-      if(d.enabled&&((d.breakStart&&!d.breakEnd)||(!d.breakStart&&d.breakEnd)||(d.breakStart&&d.breakEnd&&(d.breakStart>=d.breakEnd||d.breakStart<d.start||d.breakEnd>d.end)))){alert('Confira o intervalo de '+n+'.');return;}
-    });
-    const blockedDates=(p.querySelector('[name="blockedDates"]')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-    for(const date of blockedDates){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){alert('Use o formato AAAA-MM-DD nas datas bloqueadas.');return;}}
-    cfg={active:true,days,blockedDates:[...new Set(blockedDates)]};
-    try{localStorage.setItem(KEY,JSON.stringify(cfg));p.style.display='none';p.innerHTML='';showToast();}catch(e){alert('Não foi possível salvar as configurações neste dispositivo.');}
-  };
-  function toMinutes(v){if(!/^\d{2}:\d{2}$/.test(String(v||'')))return null;const [h,m]=v.split(':').map(Number);return h*60+m;}
-  function durationForAppointment(a){
-    let ids=Array.isArray(a?.serviceIds)?a.serviceIds:[];
-    if(!ids.length&&Array.isArray(a?.services))ids=a.services.map(x=>x.id).filter(Boolean);
-    let selected=ids.map(id=>services.find(s=>String(s.id)===String(id))).filter(Boolean);
-    if(!selected.length&&a?.service)selected=String(a.service).split(' + ').map(n=>services.find(s=>s.name===n)).filter(Boolean);
-    return selected.reduce((sum,svc)=>sum+durationMinutes(svc.time),0);
-  }
-  function durationMinutes(value){
-    const v=String(value||'').toLowerCase().trim();if(!v)return 0;
-    let total=0,found=false,m;
-    const compact=v.match(/^(\d+)h(\d{1,2})$/);if(compact)return Number(compact[1])*60+Number(compact[2]);
-    const h=v.match(/(\d+(?:[.,]\d+)?)\s*h/);if(h){total+=Math.round(Number(h[1].replace(',','.'))*60);found=true;}
-    const min=v.match(/(\d+)\s*(?:min|m)(?![a-z])/);if(min){total+=Number(min[1]);found=true;}
-    if(!found){const compact=v.match(/^(\d+)h(\d{1,2})$/);if(compact){total=Number(compact[1])*60+Number(compact[2]);found=true;}}
-    if(!found&&/^\d+$/.test(v)){total=Number(v);found=true;}
-    return found?total:0;
-  }
-  function dateDay(date){const d=new Date(date+'T12:00:00');return Number.isNaN(d.getTime())?null:d.getDay();}
-  function validateAppointment(d){
-    cfg=readConfig();if(!cfg.active)return {ok:true};
-    const day=dateDay(d.date);if(day===null)return {ok:false,message:'Informe uma data válida.'};
-    if(cfg.blockedDates.includes(d.date))return {ok:false,message:'Esta data está bloqueada para atendimento.'};
-    const rule=cfg.days[day];if(!rule?.enabled)return {ok:false,message:'A A2 não está configurada para atender neste dia.'};
-    const start=toMinutes(d.time),open=toMinutes(rule.start),close=toMinutes(rule.end);
-    if(start===null||start<open||start>=close)return {ok:false,message:'O horário escolhido está fora do funcionamento da A2 ('+rule.start+' às '+rule.end+').'};
-    const selectedIds=Array.from(document.querySelectorAll('#agendaServicesList select[name="serviceIds"]')).map(x=>x.value).filter(Boolean);
-    const selected=selectedIds.map(id=>services.find(s=>String(s.id)===String(id))).filter(Boolean);
-    const duration=selected.reduce((sum,x)=>sum+durationMinutes(x.time),0);
-    const end=start+duration;
-    const breakStart=toMinutes(rule.breakStart),breakEnd=toMinutes(rule.breakEnd);
-    if(duration>0&&end>close)return {ok:false,message:'O tempo estimado do serviço ultrapassa o horário de fechamento ('+rule.end+').'};
-    if(duration>0&&breakStart!==null&&breakEnd!==null&&start<breakEnd&&end>breakStart)return {ok:false,message:'O serviço conflita com o intervalo configurado ('+rule.breakStart+' às '+rule.breakEnd+').'};
-    for(const other of agenda){
-      if(String(other.id)===String(d.id||'')||other.date!==d.date||['Cancelado','Concluído'].includes(other.status))continue;
-      const otherStart=toMinutes(other.time);if(otherStart===null)continue;
-      const otherDuration=durationForAppointment(other);
-      const otherEnd=otherStart+(otherDuration||0);
-      if(duration>0&&otherDuration>0){if(start<otherEnd&&end>otherStart)return {ok:false,message:'Já existe um agendamento que ocupa parte desse horário ('+other.time+').'};}
-      else if(start===otherStart)return {ok:false,message:'Já existe um agendamento neste horário ('+other.time+').'};
-    }
-    return {ok:true,duration};
-  }
-  const previousOpen=window.openForm;
-  window.openForm=function(type,id){
-    previousOpen(type,id);
-    if(type!=='agenda')return;
-    const wrap=document.querySelector('#fields .a2-agenda-datetime');
-    if(wrap&&!document.getElementById('a2AgendaDurationHint')){
-      const hint=document.createElement('div');hint.id='a2AgendaDurationHint';hint.className='smallnote';hint.style.marginTop='7px';hint.textContent='A duração estimada será considerada conforme o tempo cadastrado nos serviços.';wrap.insertAdjacentElement('afterend',hint);
-    }
-  };
-  const previousSave=window.saveForm;
-  window.saveForm=async function(e){
-    const form=e?.target;if(!form)return;
-    const d=Object.fromEntries(new FormData(form));
-    if(d.type==='agenda'){
-      const result=validateAppointment(d);
-      if(!result.ok){e.preventDefault();e.stopPropagation();alert(result.message);return;}
-    }
-    return previousSave(e);
-  };
-})();
-</script>
+
 
 
 
@@ -3465,6 +3362,110 @@ const oldRefresh=window.refresh;if(typeof oldRefresh==='function')window.refresh
     document.querySelector('#fields [name="time"]')?.addEventListener('change',render);
     document.getElementById('agendaServicesList')?.addEventListener('change',render);
     render();
+  };
+})();
+</script>
+<script id="a2-agenda-automatica-v1">
+(function(){
+  const KEY='a2AgendaConfig';
+  const dayNames=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
+  const blankDay=()=>({enabled:false,start:'08:00',end:'18:00',breakStart:'12:00',breakEnd:'13:00'});
+  function readConfig(){
+    try{
+      const raw=JSON.parse(localStorage.getItem(KEY)||'{}');
+      const days={};
+      dayNames.forEach((n,i)=>days[i]={...blankDay(),...(raw.days?.[i]||{})});
+      return {active:!!raw.active,days,blockedDates:Array.isArray(raw.blockedDates)?raw.blockedDates:[]};
+    }catch(e){return {active:false,days:Object.fromEntries(dayNames.map((n,i)=>[i,blankDay()])),blockedDates:[]};}
+  }
+  let cfg=readConfig();
+  const escHtml=v=>typeof esc==='function'?esc(v):String(v??'');
+  window.a2ToggleAgendaSettings=function(){
+    const panel=document.getElementById('a2AgendaSettingsPanel');if(!panel)return;
+    if(panel.style.display!=='none'&&panel.innerHTML){panel.style.display='none';return;}
+    cfg=readConfig();
+    panel.innerHTML='<h3 style="margin:0 0 5px">Horário de funcionamento</h3><p class="smallnote">Configure os dias e horários em que a A2 recebe veículos. Os horários serão usados para validar novos agendamentos.</p>'+
+      dayNames.map((name,i)=>{const d=cfg.days[i];return '<div style="padding:10px 0;border-bottom:1px solid var(--line)"><label style="display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--text)"><input type="checkbox" name="day_enabled_'+i+'" '+(d.enabled?'checked':'')+' style="width:auto"> <b>'+name+'</b></label><div class="grid2"><label>Abre<input type="time" name="day_start_'+i+'" value="'+escHtml(d.start)+'"></label><label>Fecha<input type="time" name="day_end_'+i+'" value="'+escHtml(d.end)+'"></label><label>Início do intervalo<input type="time" name="day_breakStart_'+i+'" value="'+escHtml(d.breakStart)+'"></label><label>Fim do intervalo<input type="time" name="day_breakEnd_'+i+'" value="'+escHtml(d.breakEnd)+'"></label></div></div>';}).join('')+
+      '<label>Datas sem atendimento (uma data por linha, formato AAAA-MM-DD)<textarea name="blockedDates" placeholder="2026-12-25">'+cfg.blockedDates.map(escHtml).join('\n')+'</textarea></label>'+
+      '<button class="primary" type="button" onclick="a2SaveAgendaSettings()">SALVAR HORÁRIOS</button><button class="secondary" type="button" onclick="a2ToggleAgendaSettings()">FECHAR</button>';
+    panel.style.display='block';
+  };
+  window.a2SaveAgendaSettings=function(){
+    const p=document.getElementById('a2AgendaSettingsPanel');if(!p)return;
+    const days={};
+    dayNames.forEach((n,i)=>{
+      const get=k=>p.querySelector('[name="day_'+k+'_'+i+'"]')?.value||'';
+      days[i]={enabled:!!p.querySelector('[name="day_enabled_'+i+'"]')?.checked,start:get('start'),end:get('end'),breakStart:get('breakStart'),breakEnd:get('breakEnd')};
+      const d=days[i];
+      if(d.enabled&&(!d.start||!d.end||d.start>=d.end)){alert('Confira os horários de abertura e fechamento de '+n+'.');return;}
+      if(d.enabled&&((d.breakStart&&!d.breakEnd)||(!d.breakStart&&d.breakEnd)||(d.breakStart&&d.breakEnd&&(d.breakStart>=d.breakEnd||d.breakStart<d.start||d.breakEnd>d.end)))){alert('Confira o intervalo de '+n+'.');return;}
+    });
+    const blockedDates=(p.querySelector('[name="blockedDates"]')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    for(const date of blockedDates){if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){alert('Use o formato AAAA-MM-DD nas datas bloqueadas.');return;}}
+    cfg={active:true,days,blockedDates:[...new Set(blockedDates)]};
+    try{localStorage.setItem(KEY,JSON.stringify(cfg));p.style.display='none';p.innerHTML='';showToast();}catch(e){alert('Não foi possível salvar as configurações neste dispositivo.');}
+  };
+  function toMinutes(v){if(!/^\d{2}:\d{2}$/.test(String(v||'')))return null;const [h,m]=v.split(':').map(Number);return h*60+m;}
+  function durationForAppointment(a){
+    let ids=Array.isArray(a?.serviceIds)?a.serviceIds:[];
+    if(!ids.length&&Array.isArray(a?.services))ids=a.services.map(x=>x.id).filter(Boolean);
+    let selected=ids.map(id=>services.find(s=>String(s.id)===String(id))).filter(Boolean);
+    if(!selected.length&&a?.service)selected=String(a.service).split(' + ').map(n=>services.find(s=>s.name===n)).filter(Boolean);
+    return selected.reduce((sum,svc)=>sum+durationMinutes(svc.time),0);
+  }
+  function durationMinutes(value){
+    const v=String(value||'').toLowerCase().trim();if(!v)return 0;
+    let total=0,found=false,m;
+    const compact=v.match(/^(\d+)h(\d{1,2})$/);if(compact)return Number(compact[1])*60+Number(compact[2]);
+    const h=v.match(/(\d+(?:[.,]\d+)?)\s*h/);if(h){total+=Math.round(Number(h[1].replace(',','.'))*60);found=true;}
+    const min=v.match(/(\d+)\s*(?:min|m)(?![a-z])/);if(min){total+=Number(min[1]);found=true;}
+    if(!found){const compact=v.match(/^(\d+)h(\d{1,2})$/);if(compact){total=Number(compact[1])*60+Number(compact[2]);found=true;}}
+    if(!found&&/^\d+$/.test(v)){total=Number(v);found=true;}
+    return found?total:0;
+  }
+  function dateDay(date){const d=new Date(date+'T12:00:00');return Number.isNaN(d.getTime())?null:d.getDay();}
+  function validateAppointment(d){
+    cfg=readConfig();if(!cfg.active)return {ok:true};
+    const day=dateDay(d.date);if(day===null)return {ok:false,message:'Informe uma data válida.'};
+    if(cfg.blockedDates.includes(d.date))return {ok:false,message:'Esta data está bloqueada para atendimento.'};
+    const rule=cfg.days[day];if(!rule?.enabled)return {ok:false,message:'A A2 não está configurada para atender neste dia.'};
+    const start=toMinutes(d.time),open=toMinutes(rule.start),close=toMinutes(rule.end);
+    if(start===null||start<open||start>=close)return {ok:false,message:'O horário escolhido está fora do funcionamento da A2 ('+rule.start+' às '+rule.end+').'};
+    const selectedIds=Array.from(document.querySelectorAll('#agendaServicesList select[name="serviceIds"]')).map(x=>x.value).filter(Boolean);
+    const selected=selectedIds.map(id=>services.find(s=>String(s.id)===String(id))).filter(Boolean);
+    const duration=selected.reduce((sum,x)=>sum+durationMinutes(x.time),0);
+    const end=start+duration;
+    const breakStart=toMinutes(rule.breakStart),breakEnd=toMinutes(rule.breakEnd);
+    if(duration>0&&end>close)return {ok:false,message:'O tempo estimado do serviço ultrapassa o horário de fechamento ('+rule.end+').'};
+    if(duration>0&&breakStart!==null&&breakEnd!==null&&start<breakEnd&&end>breakStart)return {ok:false,message:'O serviço conflita com o intervalo configurado ('+rule.breakStart+' às '+rule.breakEnd+').'};
+    for(const other of agenda){
+      if(String(other.id)===String(d.id||'')||other.date!==d.date||['Cancelado','Concluído'].includes(other.status))continue;
+      const otherStart=toMinutes(other.time);if(otherStart===null)continue;
+      const otherDuration=durationForAppointment(other);
+      const otherEnd=otherStart+(otherDuration||0);
+      if(duration>0&&otherDuration>0){if(start<otherEnd&&end>otherStart)return {ok:false,message:'Já existe um agendamento que ocupa parte desse horário ('+other.time+').'};}
+      else if(start===otherStart)return {ok:false,message:'Já existe um agendamento neste horário ('+other.time+').'};
+    }
+    return {ok:true,duration};
+  }
+  const previousOpen=window.openForm;
+  window.openForm=function(type,id){
+    previousOpen(type,id);
+    if(type!=='agenda')return;
+    const wrap=document.querySelector('#fields .a2-agenda-datetime');
+    if(wrap&&!document.getElementById('a2AgendaDurationHint')){
+      const hint=document.createElement('div');hint.id='a2AgendaDurationHint';hint.className='smallnote';hint.style.marginTop='7px';hint.textContent='A duração estimada será considerada conforme o tempo cadastrado nos serviços.';wrap.insertAdjacentElement('afterend',hint);
+    }
+  };
+  const previousSave=window.saveForm;
+  window.saveForm=async function(e){
+    const form=e?.target;if(!form)return;
+    const d=Object.fromEntries(new FormData(form));
+    if(d.type==='agenda'){
+      const result=validateAppointment(d);
+      if(!result.ok){e.preventDefault();e.stopPropagation();alert(result.message);return;}
+    }
+    return previousSave(e);
   };
 })();
 </script>
