@@ -2396,6 +2396,28 @@ window.a2V9Ready=true;
 
 
 
+
+
+</body></html>`;
+    popup.document.open();
+    popup.document.write(html);
+    popup.document.close();
+    popup.onload=function(){setTimeout(()=>{popup.focus();popup.print();},250)};
+  };
+
+  // Exibe A2-0001 também nas OS antigas que receberam a numeração automática.
+  const agendaOldRenderOrders=window.renderOrders;
+  window.renderOrders=function(){
+    const el=document.getElementById('osList');if(!el)return;
+    orders.forEach(ensureOSNumber);
+    el.innerHTML=orders.length?orders.slice().reverse().map(o=>{
+      const si=o.inspectionStart?.photos?.length||0,ei=o.inspectionEnd?.photos?.length||0;
+      return `<div class="item os-card"><div class="os-info"><h3>${esc(ensureOSNumber(o))} • ${esc(clientName(o.clientId))}</h3><p>${esc(vehicleLabel(o.vehicleId))}<br>${esc(o.service||'')} • <b>${money(o.totalValue??o.value)}</b><br><span class="pill">${esc(o.status||'')}</span><br>📸 Inicial: ${si} • Final: ${ei}${o.pix?`<br>Pix: <span class="a2-pix">${esc(o.pix)}</span>`:''}</p></div><div class="item-actions os-actions"><button class="mini" onclick="openForm('os','${o.id}')">Editar</button><button class="mini" onclick="a2CloseOS('${o.id}')">Fechar serviço</button><button class="mini" onclick="showInspection('${o.id}')">Checklist</button><button class="mini" onclick="osWA('${o.id}')">WhatsApp</button><button class="mini" onclick="generateOSPDF('${o.id}')">📄 PDF</button></div></div>`;
+    }).join(''):'<div class="empty">Nenhuma OS cadastrada.</div>';
+    saveAll();
+  };
+})();
+</script>
 <script type="application/x-a2-deferred">
 (function(){
 'use strict';
@@ -2430,27 +2452,6 @@ const origStatus=window.a2AgendaStatus;window.a2AgendaStatus=function(id){origSt
 const origDelete=window.a2DeleteAgenda;window.a2DeleteAgenda=function(id){origDelete(id);renderHome();renderAgendaPanel()};
 window.a2AgendaAvailability={slots:slots,duration:duration};
 document.addEventListener('DOMContentLoaded',()=>{renderHome();renderAgendaPanel()});
-})();
-</script>
-
-</body></html>`;
-    popup.document.open();
-    popup.document.write(html);
-    popup.document.close();
-    popup.onload=function(){setTimeout(()=>{popup.focus();popup.print();},250)};
-  };
-
-  // Exibe A2-0001 também nas OS antigas que receberam a numeração automática.
-  const agendaOldRenderOrders=window.renderOrders;
-  window.renderOrders=function(){
-    const el=document.getElementById('osList');if(!el)return;
-    orders.forEach(ensureOSNumber);
-    el.innerHTML=orders.length?orders.slice().reverse().map(o=>{
-      const si=o.inspectionStart?.photos?.length||0,ei=o.inspectionEnd?.photos?.length||0;
-      return `<div class="item os-card"><div class="os-info"><h3>${esc(ensureOSNumber(o))} • ${esc(clientName(o.clientId))}</h3><p>${esc(vehicleLabel(o.vehicleId))}<br>${esc(o.service||'')} • <b>${money(o.totalValue??o.value)}</b><br><span class="pill">${esc(o.status||'')}</span><br>📸 Inicial: ${si} • Final: ${ei}${o.pix?`<br>Pix: <span class="a2-pix">${esc(o.pix)}</span>`:''}</p></div><div class="item-actions os-actions"><button class="mini" onclick="openForm('os','${o.id}')">Editar</button><button class="mini" onclick="a2CloseOS('${o.id}')">Fechar serviço</button><button class="mini" onclick="showInspection('${o.id}')">Checklist</button><button class="mini" onclick="osWA('${o.id}')">WhatsApp</button><button class="mini" onclick="generateOSPDF('${o.id}')">📄 PDF</button></div></div>`;
-    }).join(''):'<div class="empty">Nenhuma OS cadastrada.</div>';
-    saveAll();
-  };
 })();
 </script>
 <script type="application/x-a2-deferred">
