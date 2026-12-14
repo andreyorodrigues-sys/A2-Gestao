@@ -2446,16 +2446,16 @@ function duration(service){
  return found&&total>0&&total<=1440?total:60;
 }
 const active=a=>!['cancelado','cancelada','concluido','concluida','finalizado','finalizada'].includes(norm(a.status));
-function serviceForName(name){const n=norm(name);return (window.services||[]).find(s=>norm(s.name)===n)}
+function serviceForName(name){const n=norm(name);return (Array.isArray(services)?services:[]).find(s=>norm(s.name)===n)}
 function appointmentDuration(a){
  const ids=Array.isArray(a.serviceIds)?a.serviceIds:[];
- if(ids.length){const matched=ids.map(id=>(window.services||[]).find(s=>String(s.id)===String(id))).filter(Boolean);if(matched.length)return matched.reduce((sum,s)=>sum+duration(s),0)}
+ if(ids.length){const matched=ids.map(id=>(Array.isArray(services)?services:[]).find(s=>String(s.id)===String(id))).filter(Boolean);if(matched.length)return matched.reduce((sum,s)=>sum+duration(s),0)}
  const names=String(a.service||'').split(/\s*\+\s*/).filter(Boolean),matched=names.map(serviceForName).filter(Boolean);
  if(matched.length)return matched.reduce((sum,s)=>sum+duration(s),0);
  return duration({time:a.duration||a.estimatedTime||''});
 }
 function appointments(date){
- return (window.agenda||[]).filter(a=>String(a.dateKey||a.date||'').slice(0,10)===date&&active(a)).map(a=>{
+ return (Array.isArray(agenda)?agenda:[]).filter(a=>String(a.dateKey||a.date||'').slice(0,10)===date&&active(a)).map(a=>{
  const start=parseTime(a.time||a.startTime);return start===null?null:{start,end:start+appointmentDuration(a)};
  }).filter(Boolean).sort((a,b)=>a.start-b.start);
 }
@@ -2465,8 +2465,8 @@ function slots(date,serviceId){
  if(!w||!w.open||!w.close)return [];
  const start=parseTime(w.open),end=parseTime(w.close),bs=w.breakStart?parseTime(w.breakStart):null,be=w.breakEnd?parseTime(w.breakEnd):null;
  if(start===null||end===null||end<=start)return [];
- const selected=(window.services||[]).find(s=>String(s.id)===String(serviceId));
- const activeServices=(window.services||[]).filter(s=>s.active!==false);
+ const selected=(Array.isArray(services)?services:[]).find(s=>String(s.id)===String(serviceId));
+ const activeServices=(Array.isArray(services)?services:[]).filter(s=>s.active!==false);
  const need=selected?duration(selected):(activeServices.length?Math.min(...activeServices.map(duration)):60);
  const step=Math.max(15,Math.min(120,Number(cfg.slotMinutes)||30)),busy=appointments(date),out=[];
  for(let t=start;t+need<=end;t+=step){
@@ -2482,7 +2482,7 @@ const style=document.createElement('style');
 style.textContent='.a2cal{background:#171a1f;border:1px solid #303640;border-radius:14px;padding:13px;margin:12px 0 16px}.a2cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.a2cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}.a2cal-day,.a2cal-week{min-width:0;text-align:center;padding:8px 1px;border-radius:8px;font-size:11px}.a2cal-week{color:var(--muted);font-weight:700}.a2cal-day{background:#242a31;color:#9ca3af}.a2cal-day.free{background:#173c2c;color:#8ce0ac}.a2cal-day.busy{background:#3a2929;color:#efaaaa}.a2cal-day.today{outline:1px solid #e8751b}.a2cal-legend{font-size:10px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-top:9px}.a2cal-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.a2cal-actions button{flex:1}.a2cal small{color:var(--muted)}.a2cal-settings{margin:10px 0;padding:12px;background:#171a1f;border:1px solid #303640;border-radius:12px}.a2cal-settings .a2cal-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.a2cal-settings label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;margin:7px 0}.a2cal-settings input,.a2cal-settings select{padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}';
 document.head.appendChild(style);
 let month=new Date();month.setDate(1);
-function availableForDay(date){const ss=(window.services||[]).filter(s=>s.active!==false);return ss.length?ss.some(s=>slots(date,s.id).length>0):slots(date).length>0}
+function availableForDay(date){const ss=(Array.isArray(services)?services:[]).filter(s=>s.active!==false);return ss.length?ss.some(s=>slots(date,s.id).length>0):slots(date).length>0}
 function renderCalendar(targetId,compact){
  const el=document.getElementById(targetId);if(!el)return;
  const first=new Date(month.getFullYear(),month.getMonth(),1),offset=first.getDay(),days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
@@ -2531,13 +2531,14 @@ window.a2SaveAgendaSettings=function(){
 };
 window.a2PublicCalendar=function(){
  if(!cfg.configured){alert('Configure o expediente antes de compartilhar os dias disponíveis.');window.a2AgendaSettings();return}
- const ss=(window.services||[]).filter(s=>s.active!==false),dates=[];
+ const ss=(Array.isArray(services)?services:[]).filter(s=>s.active!==false),dates=[];
  for(let i=0;i<45;i++){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);const date=key(d);if(ss.length?ss.some(s=>slots(date,s.id).length>0):slots(date).length>0)dates.push(date)}
  const list=dates.length?dates.map(x=>new Date(x+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})).join(', '):'Nenhum dia disponível nos próximos 45 dias.';
  const message='Olá! Estes são os dias em que a A2 Estética Automotiva tem disponibilidade no momento: '+list+'. A disponibilidade pode mudar; envie o serviço desejado para confirmarmos o melhor horário. Não é só estética, é experiência.';
  window.open('https://wa.me/?text='+encodeURIComponent(message),'_blank','noopener');
 };
-const oldHome=window.renderHome;if(typeof oldHome==='function')window.renderHome=function(){oldHome.apply(this,arguments);renderHomeCalendar()};
+const oldHome=window.renderHome;if(typeof oldHome==='function')window.renderHome=function(){const result=oldHome.apply(this,arguments);renderHomeCalendar();return result};
+const oldGo=window.go;if(typeof oldGo==='function')window.go=function(id,el){const result=oldGo.apply(this,arguments);if(id==='home')renderHomeCalendar();if(id==='agenda')renderAgendaPanel();return result};
 const oldRefresh=window.refresh;if(typeof oldRefresh==='function')window.refresh=function(id){oldRefresh.apply(this,arguments);if(id==='agenda')renderAgendaPanel();if(id==='home')renderHomeCalendar()};
 const oldSaveForm=window.saveForm;if(typeof oldSaveForm==='function')window.saveForm=async function(){const result=await oldSaveForm.apply(this,arguments);renderHomeCalendar();renderAgendaPanel();return result};
 const oldStatus=window.a2AgendaStatus;if(typeof oldStatus==='function')window.a2AgendaStatus=function(){const result=oldStatus.apply(this,arguments);renderHomeCalendar();renderAgendaPanel();return result};
