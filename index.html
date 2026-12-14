@@ -2460,7 +2460,7 @@ function appointments(date){
  }).filter(Boolean).sort((a,b)=>a.start-b.start);
 }
 function slots(date,serviceId){
- if(!cfg.configured||cfg.blocked.includes(date))return [];
+ if(date<key(new Date())||!cfg.configured||cfg.blocked.includes(date))return [];
  const day=new Date(date+'T12:00:00').getDay(),w=cfg.week[day];
  if(!w||!w.open||!w.close)return [];
  const start=parseTime(w.open),end=parseTime(w.close),bs=w.breakStart?parseTime(w.breakStart):null,be=w.breakEnd?parseTime(w.breakEnd):null;
@@ -2479,7 +2479,7 @@ function slots(date,serviceId){
 function save(){window.a2LocalStorage.setItem(KEY,JSON.stringify(cfg));if(typeof window.saveAll==='function')window.saveAll()}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const style=document.createElement('style');
-style.textContent='.a2cal{background:#171a1f;border:1px solid #303640;border-radius:14px;padding:13px;margin:12px 0 16px}.a2cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.a2cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}.a2cal-day,.a2cal-week{min-width:0;text-align:center;padding:8px 1px;border-radius:8px;font-size:11px}.a2cal-week{color:var(--muted);font-weight:700}.a2cal-day{background:#242a31;color:#9ca3af}.a2cal-day.free{background:#173c2c;color:#8ce0ac}.a2cal-day.busy{background:#3a2929;color:#efaaaa}.a2cal-day.today{outline:1px solid #e8751b}.a2cal-legend{font-size:10px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-top:9px}.a2cal-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.a2cal-actions button{flex:1}.a2cal small{color:var(--muted)}.a2cal-settings{margin:10px 0;padding:12px;background:#171a1f;border:1px solid #303640;border-radius:12px}.a2cal-settings .a2cal-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.a2cal-settings label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;margin:7px 0}.a2cal-settings input,.a2cal-settings select{padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}';
+style.textContent='.a2cal{background:#171a1f;border:1px solid #303640;border-radius:14px;padding:13px;margin:12px 0 16px}.a2cal-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.a2cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}.a2cal-day,.a2cal-week{min-width:0;text-align:center;padding:8px 1px;border-radius:8px;font-size:11px}.a2cal-week{color:var(--muted);font-weight:700}.a2cal-day{background:#242a31;color:#9ca3af}.a2cal-day.free{background:#173c2c;color:#8ce0ac}.a2cal-day.busy{background:#3a2929;color:#efaaaa}.a2cal-day.past{background:#20242a;color:#626a75;opacity:.65}.a2cal-day.today{outline:1px solid #e8751b}.a2cal-legend{font-size:10px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;margin-top:9px}.a2cal-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.a2cal-actions button{flex:1}.a2cal small{color:var(--muted)}.a2cal-settings{margin:10px 0;padding:12px;background:#171a1f;border:1px solid #303640;border-radius:12px}.a2cal-settings .a2cal-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.a2cal-settings label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:4px;margin:7px 0}.a2cal-settings input,.a2cal-settings select{padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}';
 document.head.appendChild(style);
 let month=new Date();month.setDate(1);
 function availableForDay(date){const ss=(Array.isArray(services)?services:[]).filter(s=>s.active!==false);return ss.length?ss.some(s=>slots(date,s.id).length>0):slots(date).length>0}
@@ -2488,7 +2488,7 @@ function renderCalendar(targetId,compact){
  const first=new Date(month.getFullYear(),month.getMonth(),1),offset=first.getDay(),days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();
  let html='<div class="a2cal-head"><button class="mini" onclick="a2CalMove(-1)">‹</button><b>'+first.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})+'</b><button class="mini" onclick="a2CalMove(1)">›</button></div><div class="a2cal-grid">'+['D','S','T','Q','Q','S','S'].map(x=>'<div class="a2cal-week">'+x+'</div>').join('');
  for(let i=0;i<offset;i++)html+='<div></div>';
- for(let d=1;d<=days;d++){const date=key(new Date(first.getFullYear(),first.getMonth(),d)),available=availableForDay(date),has=appointments(date).length>0;html+='<div class="a2cal-day '+(available?'free':has?'busy':'')+' '+(date===key(new Date())?'today':'')+'">'+d+'</div>'}
+ for(let d=1;d<=days;d++){const date=key(new Date(first.getFullYear(),first.getMonth(),d)),past=date<key(new Date()),available=!past&&availableForDay(date),has=!past&&appointments(date).length>0;html+='<div class="a2cal-day '+(past?'past':available?'free':has?'busy':'')+' '+(date===key(new Date())?'today':'')+'">'+d+'</div>'}
  html+='</div><div class="a2cal-legend"><span>● Há horário compatível</span><span>● Sem horário compatível</span></div>';
  if(!cfg.configured)html+='<small>Configure seu expediente para calcular a disponibilidade. Nenhum horário padrão foi ativado.</small>';
  if(!compact)html+='<div class="a2cal-actions"><button class="secondary" onclick="a2AgendaSettings()">Configurar expediente</button><button class="secondary" onclick="a2PublicCalendar()">Compartilhar dias disponíveis no WhatsApp</button></div>';
@@ -2496,7 +2496,7 @@ function renderCalendar(targetId,compact){
 }
 function renderHomeCalendar(){
  let el=document.getElementById('a2HomeCalendar');
- if(!el){const home=document.getElementById('home'),anchor=home?.querySelector('.a2-resumo-grid');if(!home||!anchor)return;el=document.createElement('div');el.id='a2HomeCalendar';el.className='a2cal';el.innerHTML='<b>CALENDÁRIO DE DISPONIBILIDADE</b>';anchor.insertAdjacentElement('afterend',el)}
+ if(!el){const home=document.getElementById('home'),anchor=home?.querySelector('#next7');if(!home||!anchor)return;el=document.createElement('div');el.id='a2HomeCalendar';el.className='a2cal';el.innerHTML='<b>CALENDÁRIO DE DISPONIBILIDADE</b>';anchor.insertAdjacentElement('afterend',el)}
  renderCalendar('a2HomeCalendar',true);
 }
 function renderAgendaPanel(){
