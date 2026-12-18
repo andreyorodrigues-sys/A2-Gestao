@@ -2846,10 +2846,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(sv)return numValueA2(sv.price);
       return 0;
     };
-    const resolvedRows=serviceRows.map(x=>({...x,value:serviceValueA2(x)}));
+    const resolvedRows=serviceRows.map(x=>{
+      const sid=x?.serviceId??x?.id??'';\n      const name=String(x?.service??x?.name??'').trim().toLowerCase();\n      const catalog=(sid?services.find(s=>String(s.id)===String(sid)):null)||services.find(s=>String(s.name||'').trim().toLowerCase()===name);\n      return {...x,value:serviceValueA2(x),description:String(x?.description||x?.serviceDescription||catalog?.description||'').trim()};\n    });
     const directTotal=numValueA2(o.totalValue??o.value);
     const total=directTotal>0?directTotal:resolvedRows.reduce((a,x)=>a+serviceValueA2(x),0);
     const serviceTable=resolvedRows.map(x=>'<tr><td>'+escA2f(x.service||x.name||'Serviço')+'</td><td>'+money(serviceValueA2(x))+'</td></tr>').join('');
+    const serviceDescriptions=resolvedRows.filter(x=>x.description).map(x=>'<div class=\"a2pf-service-description\"><b>'+escA2f(x.service||x.name||'Serviço')+'</b><p>'+escA2f(x.description).replaceAll(String.fromCharCode(10),'<br>')+'</p></div>').join('');
+    const serviceDescriptionsHTML=serviceDescriptions?'<div class=\"a2pf-sec\"><div class=\"a2pf-st\">DESCRIÇÃO DOS SERVIÇOS</div>'+serviceDescriptions+'</div>':'';
     const vehicleText=v?((v.brand||'')+' '+(v.model||'')):(vehicleLabel(o.vehicleId)||'');
     const vehicleExtra=[v?.year,v?.color].filter(Boolean).join(' • ');
     return '<div class="a2pf-page">'
@@ -2868,6 +2871,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       +'<div><span>Ano / Cor</span><b>'+escA2f(vehicleExtra||'—')+'</b></div>'
       +'</div></div>'
       +'<div class="a2pf-sec"><div class="a2pf-st">SERVIÇOS CONTRATADOS</div><table class="a2pf-services"><thead><tr><th>Serviço</th><th>Valor</th></tr></thead><tbody>'+serviceTable+'</tbody><tfoot><tr><th>TOTAL</th><th>'+money(total)+'</th></tr></tfoot></table></div>'
+      +serviceDescriptionsHTML
       +'<div class="a2pf-sec"><div class="a2pf-st">CHECKLIST / VISTORIA — ENTRADA</div><b>KM de entrada: '+escA2f(o.kmEntry||o.km||'')+'</b><div class="a2pf-checks">'+checks(o.inspectionStart?.checks)+'</div>'
       +(o.notesEntry?'<div class="a2pf-obs"><b>Observações:</b> '+escA2f(o.notesEntry)+'</div>':'')
       +(ps.length?'<div class="a2pf-photos">'+photoHTML(ps)+'</div>':'')+'</div>'
