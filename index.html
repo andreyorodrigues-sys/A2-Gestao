@@ -2445,6 +2445,7 @@ function duration(service){
  return found&&total>0&&total<=1440?total:60;
 }
 const active=a=>!['cancelado','cancelada','concluido','concluida','finalizado','finalizada'].includes(norm(a.status));
+function isBlocked(date){return (cfg.blocked||[]).some(item=>{if(typeof item==='string'&&item.includes('..')){const [a,z]=item.split('..').map(x=>x.trim());return /^\\d{4}-\\d{2}-\\d{2}$/.test(a)&&/^\\d{4}-\\d{2}-\\d{2}$/.test(z)&&date>=a&&date<=z}return String(item)===date})}
 function serviceForName(name){const n=norm(name);return (Array.isArray(services)?services:[]).find(s=>norm(s.name)===n)}
 function appointmentDuration(a){
  const ids=Array.isArray(a.serviceIds)?a.serviceIds:[];
@@ -2462,7 +2463,7 @@ function appointments(date){
  }).filter(Boolean).sort((a,b)=>a.start-b.start);
 }
 function slots(date,serviceId){
- if(date<key(new Date())||!cfg.configured||cfg.blocked.includes(date))return [];
+ if(date<key(new Date())||!cfg.configured||isBlocked(date))return [];
  const day=new Date(date+'T12:00:00').getDay(),w=cfg.week[day];
  if(!w||!w.open||!w.close)return [];
  const start=parseTime(w.open),end=parseTime(w.close),bs=w.breakStart?parseTime(w.breakStart):null,be=w.breakEnd?parseTime(w.breakEnd):null;
@@ -2521,7 +2522,7 @@ window.a2SelectCalendarService=function(id){selectedServiceId=id||'';renderCalen
 window.a2CalMove=function(n){month=new Date(month.getFullYear(),month.getMonth()+n,1);renderCalendar('a2HomeCalendar',true);renderCalendar('a2AgendaCalendar',false)};
 window.a2AgendaSettings=function(){
  const names=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
- let html='<div class="a2cal-settings"><b>EXPEDIENTE SEMANAL</b><p><small>Marque somente os dias em que você realmente atende. Horários sugeridos são apenas campos editáveis.</small></p>';
+ let html='<div class="a2cal-settings"><b>EXPEDIENTE SEMANAL</b><p><small>Marque somente os dias em que você realmente atende. Os horários são editáveis; dias desmarcados não terão disponibilidade.</small></p>';
  names.forEach((name,i)=>{const w=cfg.week[i]||{};html+='<label><input type="checkbox" id="a2wd'+i+'" '+(cfg.week[i]?'checked':'')+'> '+name+'</label><div class="a2cal-row"><label>Abertura<input type="time" id="a2wo'+i+'" value="'+(w.open||'08:00')+'"></label><label>Fechamento<input type="time" id="a2wc'+i+'" value="'+(w.close||'18:00')+'"></label><label>Início almoço<input type="time" id="a2wb'+i+'" value="'+(w.breakStart||'')+'"></label><label>Fim almoço<input type="time" id="a2we'+i+'" value="'+(w.breakEnd||'')+'"></label></div>'});
  html+='<label>Intervalo entre horários<select id="a2step"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">60 minutos</option></select></label><label>Folgas e bloqueios (AAAA-MM-DD, separados por vírgula)<input id="a2blocked" value="'+esc(cfg.blocked.join(', '))+'"></label><div class="a2cal-actions"><button class="primary" onclick="a2SaveAgendaSettings()">Salvar expediente</button></div></div>';
  document.getElementById('a2AgendaSettingsBox')?.remove();const div=document.createElement('div');div.id='a2AgendaSettingsBox';div.innerHTML=html;
