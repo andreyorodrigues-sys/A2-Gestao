@@ -1976,22 +1976,7 @@ window.a2GerarOSSeguro=function(id){
     alert('Não foi possível gerar a OS. Tente novamente.');
   }
 };
-window.a2AgendarSeguro=function(id){
-  try{
-    const b=budgets.find(x=>String(x.id)===String(id));
-    if(!b){alert('Orçamento não encontrado.');return;}
-    const c=clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>x.name===b.name);
-    const v=vehicles.find(x=>String(x.id)===String(b.vehicleId))||vehicles.find(x=>x.clientId===c?.id&&vehicleLabel(x.id)===b.car)||vehicles.find(x=>vehicleLabel(x.id)===b.car);
-    if(!c||!v){alert('Não foi possível localizar o cliente e o veículo deste orçamento.');return;}
-    const existing=agenda.find(x=>String(x.budgetId)===String(b.id));
-    if(existing){window.openForm('agenda',existing.id);return;}
-    const rows=typeof rowsForBudget==='function'?rowsForBudget(b):(b.services?.length?b.services:[{service:b.service||'Serviço',value:b.value||0}]);
-    const svc=rows.map(x=>x.service||'').filter(Boolean).join(' + ')||b.service||'';
-    const a={id:uid(),date:new Date().toISOString().slice(0,10),time:'08:00',client:c.name||b.name||'',car:vehicleLabel(v.id),service:svc,status:'Agendado',clientId:c.id,vehicleId:v.id,value:Number(b.totalValue??b.value??0),budgetId:b.id,notes:''};
-    agenda.push(a);saveAll();
-    window.openForm('agenda',a.id);
-  }catch(err){console.error('A2 agendar:',err);alert('Não foi possível agendar. Tente novamente.');}
-};
+/* O comando Agendar é definido junto ao fluxo único da Agenda abaixo. */
 </script>
 <script type="application/x-a2-deferred">
 (function(){function refreshA2Home(){try{a2UpdateGreeting();if(document.getElementById('home')?.classList.contains('active'))renderHome()}catch(e){}}window.addEventListener('pageshow',refreshA2Home);window.addEventListener('focus',refreshA2Home);document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshA2Home()});setInterval(refreshA2Home,60000);})();
@@ -2175,12 +2160,22 @@ window.a2V9Ready=true;
 .a2-agenda-total{display:flex;justify-content:space-between;align-items:center;padding-top:11px;margin-top:6px;font-size:13px}
 .a2-agenda-total b{color:#f47b20;font-size:16px}
 </style>
+  let agendaPendingBudgetId='';
+  window.a2AgendarSeguro=function(id){
+    const b=budgets.find(x=>String(x.id)===String(id));
+    if(!b){alert('Orçamento não encontrado.');return;}
+    const existing=agenda.find(x=>String(x.budgetId)===String(b.id));
+    if(existing){agendaPendingBudgetId='';window.openForm('agenda',existing.id);return;}
+    agendaPendingBudgetId=String(b.id);
+    window.openForm('agenda','');
+  };
   const agendaPreviousOpenForm=window.openForm;
   window.openForm=function(type,id){
     if(type!=='agenda') return agendaPreviousOpenForm(type,id);
     go('form');
     const o=agenda.find(x=>x.id===id)||{};
-    const b=o.budgetId?budgets.find(x=>String(x.id)===String(o.budgetId)):null;
+    const linkedBudgetId=o.budgetId||agendaPendingBudgetId;
+    const b=linkedBudgetId?budgets.find(x=>String(x.id)===String(linkedBudgetId)):null;
     const c=b?(clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>x.name===b.name)):clients.find(x=>String(x.id)===String(o.clientId))||clients.find(x=>x.name===o.client);
     const v=b?(vehicles.find(x=>String(x.id)===String(b.vehicleId))||vehicles.find(x=>x.clientId===c?.id&&vehicleLabel(x.id)===b.car)):vehicles.find(x=>String(x.id)===String(o.vehicleId));
     const rows=b?(typeof rowsForBudget==='function'?rowsForBudget(b):(b.services||[{service:b.service,value:b.value}])):[];
@@ -2205,7 +2200,7 @@ window.a2V9Ready=true;
         <label>Horário do agendamento<input name="time" type="time" required value="${esc(o.time||'08:00')}"></label>
       </div>
       <label>Observações<textarea name="notes" rows="3" placeholder="Observações para este atendimento...">${esc(o.notes||'')}</textarea></label>
-      <input type="hidden" name="budgetId" value="${esc(o.budgetId||'')}">
+      <input type="hidden" name="budgetId" value="${esc(linkedBudgetId||'')}">
       <input type="hidden" name="type" value="agenda">
       <input type="hidden" name="id" value="${esc(id||'')}">
     `;
@@ -2233,6 +2228,7 @@ window.a2V9Ready=true;
       if(old){old.date=d.date;old.time=d.time;old.notes=d.notes||'';}
       else{alert('Este agendamento precisa estar vinculado a um orçamento. Abra o agendamento pelo botão Agendar dentro do orçamento.');return;}
     }
+    agendaPendingBudgetId='';
     saveAll();
     go('agenda');
     renderAgenda();
@@ -2398,115 +2394,8 @@ window.a2V9Ready=true;
 
 
 
-<script type="application/x-a2-deferred">
-/* A2 Agenda vinculada ao orçamento */
-(function(){
- const escA=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
- const moneyA=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
- const dateInput=v=>{if(!v)return '';const x=String(v);if(x.indexOf('-')>=0)return x.slice(0,10);const p=x.split('/');return p.length===3?p[2]+'-'+p[1]+'-'+p[0]:''};
- const oldOpen=window.openForm;
- window.openForm=function(type,id){
-  if(type!=='agenda')return oldOpen.apply(this,arguments);
-  const a=agenda.find(x=>String(x.id)===String(id))||{};
-  const b=budgets.find(x=>String(x.id)===String(a.budgetId));
-  if(!b){alert('Este agendamento precisa estar vinculado a um orçamento A2 válido.');return;}
-  const c=clients.find(x=>String(x.id)===String(b.clientId));
-  const v=vehicles.find(x=>String(x.id)===String(b.vehicleId));
-  if(!c||!v){alert('Não foi possível carregar os dados do cliente e veículo do orçamento.');return;}
-  const rows=Array.isArray(b.services)&&b.services.length?b.services:[{service:b.service||'Serviço',value:b.totalValue??b.value??0,description:''}];
-  go('form');
-  document.getElementById('formTitle').textContent='Agendamento vinculado ao orçamento';
-  document.getElementById('fields').innerHTML=`
-   <section class="a2-agenda-budget">
-    <div class="a2-agenda-budget-number">ORÇAMENTO ${escA(b.number||b.budgetNumber||'A2')}</div>
-    <div class="a2-agenda-readonly"><span>CLIENTE</span><strong>${escA(c.name)}</strong></div>
-    <div class="a2-agenda-readonly"><span>VEÍCULO</span><strong>${escA(vehicleLabel(v.id))}</strong></div>
-    <div class="a2-agenda-services"><b>SERVIÇOS CONTRATADOS</b>
-     ${rows.map(x=>'<div class="a2-agenda-service"><strong>'+escA(x.service||'Serviço')+'</strong><span>'+moneyA(x.value)+'</span><p>'+escA(x.description||'Descrição não informada no orçamento.')+'</p></div>').join('')}
-     <div class="a2-agenda-total"><span>Total do orçamento</span><strong>${moneyA(b.totalValue??b.value??0)}</strong></div>
-    </div>
-   </section>
-   <label>Data do agendamento<input name="date" type="date" required value="${dateInput(a.date)||new Date().toLocaleDateString('en-CA')}"></label>
-   <label>Horário<input name="time" type="time" required value="${escA(a.time||'08:00')}"></label>
-   <label>Observações<textarea name="notes" rows="3" placeholder="Informações adicionais para este agendamento...">${escA(a.notes||'')}</textarea></label>
-   <input type="hidden" name="type" value="agenda"><input type="hidden" name="id" value="${escA(a.id||'')}"><input type="hidden" name="budgetId" value="${escA(b.id)}">
-  `;
- };
- const previousSave=window.saveForm;
- window.saveForm=async function(e){
-  const form=e.target,d=Object.fromEntries(new FormData(form));
-  if(d.type!=='agenda')return previousSave.apply(this,arguments);
-  e.preventDefault();
-  const b=budgets.find(x=>String(x.id)===String(d.budgetId));
-  if(!b){alert('Orçamento vinculado não encontrado. O agendamento não foi salvo.');return;}
-  const c=clients.find(x=>String(x.id)===String(b.clientId)),v=vehicles.find(x=>String(x.id)===String(b.vehicleId));
-  if(!c||!v){alert('Os dados do cliente ou veículo não foram localizados no orçamento.');return;}
-  const rows=Array.isArray(b.services)&&b.services.length?b.services:[{service:b.service||'Serviço',value:b.totalValue??b.value??0}];
-  const item={...(agenda.find(x=>String(x.id)===String(d.id))||{}),id:d.id||uid(),budgetId:b.id,budgetNumber:b.number||b.budgetNumber||'',clientId:c.id,vehicleId:v.id,client:c.name,car:vehicleLabel(v.id),services:rows.map(x=>({...x})),serviceIds:rows.map(x=>x.serviceId).filter(Boolean),service:rows.map(x=>x.service).filter(Boolean).join(' + '),value:Number(b.totalValue??b.value??0),date:d.date,time:d.time,notes:d.notes||'',status:'Agendado'};
-  const idx=agenda.findIndex(x=>String(x.id)===String(item.id));if(idx>=0)agenda[idx]=item;else agenda.push(item);
-  saveAll();go('agenda');renderAgenda();showToast();
- };
- window.renderAgenda=function(){
-  const el=document.getElementById('agendaList');if(!el)return;
-  el.innerHTML=agenda.length?agenda.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.time||'').localeCompare(b.time||'')).map(a=>{
-   const b=budgets.find(x=>String(x.id)===String(a.budgetId));
-   const rows=a.services?.length?a.services:(b?.services||[{service:a.service||'Serviço',value:a.value||0}]);
-   return '<div class="item a2-agenda-card"><div><div class="a2-agenda-card-number">'+escA(a.budgetNumber||b?.number||b?.budgetNumber||'AGENDAMENTO')+'</div><h3>'+escA(a.client||'')+'</h3><p>'+escA(a.car||'')+'<br><b>'+escA(dateInput(a.date)?new Date(a.date+'T12:00:00').toLocaleDateString('pt-BR'):a.date||'')+' • '+escA(a.time||'')+'</b><br>'+rows.map(x=>escA(x.service)+' • '+moneyA(x.value)).join('<br>')+(a.notes?'<br><small>Obs.: '+escA(a.notes)+'</small>':'')+'<br><span class="pill">'+escA(a.status||'Agendado')+'</span></p></div><div class="item-actions"><button class="mini" onclick="openForm(\'agenda\',\''+escA(a.id)+'\')">Editar</button><button class="mini" onclick="agendaToOS(\''+escA(a.id)+'\')">Abrir OS</button></div></div>';
-  }).join(''):'<div class="empty">Nenhum serviço agendado.</div>';
- };
-})();
-</script>
-<style>
-.a2-agenda-budget{background:#111419;border:1px solid #343840;border-radius:14px;padding:14px;margin:0 0 16px;color:#fff}
-.a2-agenda-budget-number{display:inline-block;background:#f28c28;color:#111;font-size:19px;font-weight:900;letter-spacing:.5px;padding:8px 12px;border-radius:9px;margin-bottom:14px}
-.a2-agenda-readonly{display:flex;flex-direction:column;gap:3px;padding:8px 0;border-bottom:1px solid #2b2f36}
-.a2-agenda-readonly span,.a2-agenda-services>b{font-size:10px;letter-spacing:1px;color:#f28c28;font-weight:800}
-.a2-agenda-readonly strong{font-size:14px}
-.a2-agenda-services{padding-top:12px}.a2-agenda-service{padding:10px 0;border-bottom:1px solid #2b2f36}
-.a2-agenda-service strong{font-size:13px}.a2-agenda-service span{float:right;color:#f28c28;font-weight:800}.a2-agenda-service p{font-size:12px;opacity:.78;margin:5px 0 0;white-space:pre-wrap}
-.a2-agenda-total{display:flex;justify-content:space-between;padding-top:12px;font-size:13px}.a2-agenda-total strong,.a2-agenda-card-number{color:#f28c28;font-weight:900}
-.a2-agenda-card-number{font-size:12px;letter-spacing:.7px;margin-bottom:5px}
-</style>
-<script type="application/x-a2-deferred" id="a2-budget-agenda-flow-fix">
-(function(){
-  const originalOpen=window.openForm, originalSave=window.saveForm;
-  let pendingBudgetId='';
-  const safe=v=>typeof esc==='function'?esc(v??''):String(v??'');
-  function rowsFor(b){return typeof rowsForBudget==='function'?rowsForBudget(b):(Array.isArray(b.services)&&b.services.length?b.services:[{service:b.service||'Serviço',value:b.totalValue??b.value??0,description:b.description||''}]);}
-  function openLinked(id){
-    const item=id?agenda.find(x=>String(x.id)===String(id)):null;
-    const bid=item?.budgetId||pendingBudgetId, b=budgets.find(x=>String(x.id)===String(bid));
-    if(!b){pendingBudgetId='';return originalOpen('agenda',id);}
-    const c=clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>x.name===b.name);
-    const v=vehicles.find(x=>String(x.id)===String(b.vehicleId))||vehicles.find(x=>x.clientId===c?.id&&vehicleLabel(x.id)===b.car)||vehicles.find(x=>vehicleLabel(x.id)===b.car);
-    if(!c||!v){alert('Não foi possível localizar o cliente e o veículo deste orçamento.');pendingBudgetId='';return;}
-    const rows=rowsFor(b), svc=rows.map(x=>x.service||'').filter(Boolean).join(' + ')||b.service||'Serviço';
-    go('form'); document.getElementById('formTitle').textContent='Agendamento vinculado ao orçamento';
-    document.getElementById('fields').innerHTML='<section class="a2-enhance"><div class="label">ORÇAMENTO VINCULADO</div><div style="font-size:22px;font-weight:900;color:#f28c28;margin:5px 0 12px">'+safe(b.number||b.code||('A2-'+String(b.id).slice(-4)))+'</div><p><b>Cliente</b><br>'+safe(c.name||b.name)+'</p><p><b>Veículo</b><br>'+safe(vehicleLabel(v.id))+'</p><p><b>Serviços contratados</b><br>'+rows.map(x=>safe(x.service)+' — '+money(x.value||0)+(x.description?'<br><small>'+safe(x.description)+'</small>':'')).join('<br>')+'</p><p><b>Total do orçamento</b><br>'+money(Number(b.totalValue??b.value??rows.reduce((n,x)=>n+Number(x.value||0),0)))+'</p></section><label>Data do agendamento<input name="date" type="date" required value="'+safe(item?.date||new Date().toLocaleDateString('en-CA'))+'"></label><label>Horário<input name="time" type="time" required value="'+safe(item?.time||'08:00')+'"></label><label>Observações<textarea name="notes" rows="3">'+safe(item?.notes||'')+'</textarea></label><input type="hidden" name="type" value="agenda"><input type="hidden" name="id" value="'+safe(item?.id||'')+'"><input type="hidden" name="budgetId" value="'+safe(b.id)+'">';
-  }
-  window.openForm=function(type,id){if(type==='agenda'){const a=id?agenda.find(x=>String(x.id)===String(id)):null;if(a?.budgetId||pendingBudgetId)return openLinked(id);}return originalOpen.apply(this,arguments);};
-  window.a2AgendarSeguro=function(id){
-    try{const b=budgets.find(x=>String(x.id)===String(id));if(!b){alert('Orçamento não encontrado.');return;}const existing=agenda.find(x=>String(x.budgetId)===String(b.id));pendingBudgetId=String(b.id);if(existing){pendingBudgetId='';return openLinked(existing.id);}openLinked('');}
-    catch(err){pendingBudgetId='';console.error('A2 agendar:',err);alert('Não foi possível abrir o agendamento. Tente novamente.');}
-  };
-  window.saveForm=function(e){
-    const form=e?.target;
-    if(form?.querySelector('input[name="type"][value="agenda"]')&&form.querySelector('input[name="budgetId"]')){
-      e.preventDefault();const d=Object.fromEntries(new FormData(form)),b=budgets.find(x=>String(x.id)===String(d.budgetId));
-      if(!b){alert('O orçamento vinculado não foi encontrado. O agendamento não foi salvo.');return;}
-      const c=clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>x.name===b.name);
-      const v=vehicles.find(x=>String(x.id)===String(b.vehicleId))||vehicles.find(x=>x.clientId===c?.id&&vehicleLabel(x.id)===b.car)||vehicles.find(x=>vehicleLabel(x.id)===b.car);
-      if(!c||!v){alert('Cliente ou veículo do orçamento não localizado.');return;}
-      if(!d.date||!d.time){alert('Informe a data e o horário do agendamento.');return;}
-      const old=agenda.find(x=>String(x.id)===String(d.id))||agenda.find(x=>String(x.budgetId)===String(b.id)), rows=rowsFor(b);
-      const item={...(old||{}),id:old?.id||uid(),date:d.date,time:d.time,client:c.name||b.name||'',car:vehicleLabel(v.id),service:rows.map(x=>x.service||'').filter(Boolean).join(' + ')||b.service||'Serviço',status:old?.status||'Agendado',clientId:c.id,vehicleId:v.id,value:Number(b.totalValue??b.value??rows.reduce((n,x)=>n+Number(x.value||0),0)),budgetId:b.id,notes:d.notes||''};
-      if(old){const i=agenda.findIndex(x=>String(x.id)===String(old.id));if(i>=0)agenda[i]=item;else agenda.push(item);}else agenda.push(item);
-      pendingBudgetId='';saveAll();go('agenda');if(typeof renderAgenda==='function')renderAgenda();if(typeof renderAgendaPanel==='function')renderAgendaPanel();if(typeof showToast==='function')showToast();return;
-    }
-    return originalSave.apply(this,arguments);
-  };
-})();
-</script>
+
+
 </body></html>`;
     popup.document.open();
     popup.document.write(html);
