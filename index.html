@@ -1978,6 +1978,70 @@ window.a2V9Ready=true;
 
 
 
+
+<!-- A2 Agenda: salvamento de agendamento vinculado diretamente ao orçamento -->
+<script>
+(function(){
+  const previousSaveForm=window.saveForm;
+  window.saveForm=async function(e){
+    const form=e?.target;
+    if(!form) return;
+    const data=Object.fromEntries(new FormData(form));
+    if(data.type!=='agenda') return previousSaveForm(e);
+    const old=agenda.find(x=>String(x.id)===String(data.id||''))||null;
+    const linkedBudgetId=old?.budgetId;
+    if(!linkedBudgetId) return previousSaveForm(e);
+    e.preventDefault();
+    const budget=budgets.find(x=>String(x.id)===String(linkedBudgetId));
+    if(!budget){alert('O orçamento vinculado não foi encontrado. O agendamento não foi alterado.');return;}
+    if(!data.date||!data.time){alert('Informe a data e o horário do agendamento.');return;}
+    const client=clients.find(x=>String(x.id)===String(budget.clientId))||clients.find(x=>x.name===budget.name);
+    const vehicle=vehicles.find(x=>String(x.id)===String(budget.vehicleId))||vehicles.find(x=>String(x.clientId)===String(client?.id)&&vehicleLabel(x.id)===budget.car)||vehicles.find(x=>vehicleLabel(x.id)===budget.car);
+    if(!client||!vehicle){alert('Não foi possível confirmar o cliente e o veículo do orçamento. O agendamento não foi alterado.');return;}
+    const rows=Array.isArray(budget.services)&&budget.services.length
+      ? budget.services.map(x=>({service:x.service||x.name||'Serviço',description:x.description||'',value:Number(x.value||0),serviceId:x.serviceId||x.id||''}))
+      : [{service:budget.service||'Serviço',description:budget.description||'',value:Number(budget.totalValue??budget.value??0),serviceId:budget.serviceId||''}];
+    const total=Number(budget.totalValue??budget.value??rows.reduce((sum,x)=>sum+x.value,0));
+    const updated={
+      ...old,
+      id:old.id,
+      budgetId:budget.id,
+      date:String(data.date),
+      time:String(data.time),
+      observations:String(data.observations||''),
+      clientId:client.id,
+      client:client.name||budget.name||'',
+      vehicleId:vehicle.id,
+      car:vehicleLabel(vehicle.id),
+      serviceId:rows[0]?.serviceId||budget.serviceId||'',
+      service:rows.map(x=>x.service).join(' + '),
+      services:rows,
+      value:total,
+      totalValue:total,
+      status:old.status||'Agendado',
+      orderId:old.orderId||''
+    };
+    const index=agenda.findIndex(x=>String(x.id)===String(updated.id));
+    if(index<0){alert('O agendamento não foi localizado. Nenhuma alteração foi salva.');return;}
+    agenda[index]=updated;
+    try{
+      saveAll();
+      const persisted=JSON.parse(localStorage.getItem('a2agenda')||'null');
+      if(!Array.isArray(persisted)||!persisted.some(x=>String(x.id)===String(updated.id)&&String(x.budgetId)===String(budget.id)&&String(x.date)===updated.date&&String(x.time)===updated.time)){
+        throw new Error('A conferência do salvamento falhou.');
+      }
+      go('agenda');
+      renderAgenda();
+      renderHome();
+      showToast();
+    }catch(err){
+      console.error('A2 agenda vinculada:',err);
+      alert('Não foi possível confirmar o salvamento do agendamento. Seus dados anteriores foram mantidos na tela; faça uma cópia de segurança antes de fechar o aplicativo.');
+    }
+  };
+})();
+</script>
+
 </body></html>`;
     popup.document.open();
     popup.document.write(html);
