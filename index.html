@@ -1535,9 +1535,11 @@ window.a2AgendarSeguro=function(id){
     const rows=typeof rowsForBudget==='function'?rowsForBudget(b):(b.services?.length?b.services:[{service:b.service||'Serviço',value:b.value||0}]);
     const svc=rows.map(x=>x.service||'').filter(Boolean).join(' + ')||b.service||'';
     const a={id:uid(),date:new Date().toISOString().slice(0,10),time:'08:00',client:c.name||b.name||'',car:vehicleLabel(v.id),service:svc,status:'Agendado',clientId:c.id,vehicleId:v.id,value:Number(b.totalValue??b.value??0),budgetId:b.id};
+    const existing=agenda.find(x=>String(x.budgetId)===String(b.id));
+    if(existing){window.openForm('agenda',existing.id);return;}
+    a.observations='';
     agenda.push(a);saveAll();
-    try{if(typeof renderAgenda==='function')renderAgenda()}catch(e){}
-    go('agenda');
+    window.openForm('agenda',a.id);
     try{showToast()}catch(e){}
   }catch(err){console.error('A2 agendar:',err);alert('Não foi possível agendar. Tente novamente.');}
 };
@@ -1720,6 +1722,23 @@ window.a2V9Ready=true;
     const cid=agendaClientId(o);
     const vid=agendaVehicleId(o,cid);
     const sid=agendaServiceId(o);
+    if(o.budgetId){
+      const b=budgets.find(x=>String(x.id)===String(o.budgetId));
+      if(!b){alert('O orçamento vinculado não foi encontrado.');return;}
+      const c=clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>x.name===b.name);
+      const v=vehicles.find(x=>String(x.id)===String(b.vehicleId))||vehicles.find(x=>x.clientId===c?.id&&vehicleLabel(x.id)===b.car);
+      const rows=typeof rowsForBudget==='function'?rowsForBudget(b):(b.services||[{service:b.service||'Serviço',description:b.description||'',value:b.totalValue??b.value??0}]);
+      const total=Number(b.totalValue??b.value??rows.reduce((n,x)=>n+Number(x.value||0),0));
+      const budgetNo=b.number||b.budgetNumber||b.code||'Orçamento vinculado';
+      document.getElementById('formTitle').textContent='Agendamento vinculado ao orçamento';
+      const f=document.getElementById('fields');
+      f.innerHTML='<section class="a2-enhance" style="border-color:var(--orange)"><div style="font-size:10px;color:var(--muted);font-weight:800">ORÇAMENTO VINCULADO</div><div style="font-size:25px;font-weight:900;color:var(--orange);margin:5px 0 12px">'+esc(budgetNo)+'</div><div class="muted">CLIENTE</div><b>'+esc(c?.name||b.name||'—')+'</b><div class="muted" style="margin-top:9px">VEÍCULO</div><b>'+esc(v?vehicleLabel(v.id):b.car||'—')+'</b><div class="muted" style="margin:12px 0 6px">SERVIÇOS CONTRATADOS</div>'+rows.map(x=>'<div style="padding:9px 0;border-top:1px solid var(--line)"><b>'+esc(x.service||x.name||'Serviço')+'</b>'+(x.description?'<div class="muted">'+esc(x.description)+'</div>':'')+'<div style="color:var(--orange);font-weight:800">'+money(x.value||0)+'</div></div>').join('')+'<div style="border-top:1px solid var(--line);padding-top:10px"><b>TOTAL: '+money(total)+'</b></div><div class="muted">Prazo estimado: '+esc(b.estimatedDuration||b.duration||'Conforme orçamento')+'</div></section>'+
+        '<label>Data<input name="date" type="date" required value="'+esc(o.date||new Date().toISOString().slice(0,10))+'"></label>'+
+        '<label>Horário<input name="time" type="time" required value="'+esc(o.time||'08:00')+'"></label>'+
+        '<label>Observações<textarea name="observations" rows="3">'+esc(o.observations||o.notes||'')+'</textarea></label>'+
+        '<input type="hidden" name="type" value="agenda"><input type="hidden" name="id" value="'+esc(id||'')+'">';
+      return;
+    }
     document.getElementById('formTitle').textContent=id?'Editar agendamento':'Novo agendamento';
     document.getElementById('fields').innerHTML=`
       <div class="a2-agenda-datetime">
@@ -1758,6 +1777,18 @@ window.a2V9Ready=true;
     const d=Object.fromEntries(new FormData(e.target));
     if(d.type!=='agenda') return agendaPreviousSaveForm(e);
     e.preventDefault();
+    const old=agenda.find(x=>String(x.id)===String(d.id));
+    if(old?.budgetId){
+      const b=budgets.find(x=>String(x.id)===String(old.budgetId));
+      if(!b){alert('O orçamento vinculado não foi encontrado.');return;}
+      if(!d.date||!d.time){alert('Informe a data e o horário do agendamento.');return;}
+      const c=clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>x.name===b.name);
+      const v=vehicles.find(x=>String(x.id)===String(b.vehicleId))||vehicles.find(x=>x.clientId===c?.id&&vehicleLabel(x.id)===b.car);
+      const rows=typeof rowsForBudget==='function'?rowsForBudget(b):(b.services||[{service:b.service||'Serviço',description:b.description||'',value:b.totalValue??b.value??0}]);
+      const total=Number(b.totalValue??b.value??rows.reduce((n,x)=>n+Number(x.value||0),0));
+      Object.assign(old,{date:String(d.date),time:String(d.time),observations:String(d.observations||''),notes:String(d.observations||''),clientId:c?.id||b.clientId||'',client:c?.name||b.name||'',vehicleId:v?.id||b.vehicleId||'',car:v?vehicleLabel(v.id):b.car||'',service:rows.map(x=>x.service||x.name||'').filter(Boolean).join(' + '),services:rows.map(x=>({serviceId:x.serviceId||'',service:x.service||x.name||'',description:x.description||'',value:Number(x.value||0)})),value:total,totalValue:total,status:old.status||'Agendado',budgetId:b.id});
+      saveAll();go('agenda');renderAgenda();renderHome();showToast();return;
+    }
     const c=clients.find(x=>String(x.id)===String(d.clientId));
     const v=vehicles.find(x=>String(x.id)===String(d.vehicleId));
     const serviceIds=Array.from(e.target.querySelectorAll('#agendaServicesList select[name="serviceIds"]')).map(x=>x.value).filter(Boolean);
