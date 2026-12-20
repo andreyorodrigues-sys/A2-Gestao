@@ -4316,3 +4316,89 @@ populate();render();
 </body></html>
 
 
+
+
+<!-- A2: Agendamento derivado exclusivamente do orçamento -->
+<style id="a2-budget-agenda-layout">
+#a2BudgetAgenda{margin-top:14px;padding:15px;background:#171a1f;border:1px solid #343941;border-radius:16px}
+#a2BudgetAgenda .a2ba-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid #343941}
+#a2BudgetAgenda .a2ba-kicker{font-size:10px;letter-spacing:1.3px;color:#f47b20;font-weight:800}
+#a2BudgetAgenda .a2ba-number{font-size:19px;font-weight:850;color:#fff;margin-top:3px}
+#a2BudgetAgenda .a2ba-tag{font-size:10px;color:#54c58b;background:#173326;padding:6px 9px;border-radius:20px;white-space:nowrap}
+#a2BudgetAgenda .a2ba-section{margin-top:14px}
+#a2BudgetAgenda .a2ba-title{font-size:11px;font-weight:800;letter-spacing:.7px;color:#f47b20;margin-bottom:8px}
+#a2BudgetAgenda .a2ba-line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #292f36;font-size:12px}
+#a2BudgetAgenda .a2ba-line span{color:#9da3ab}
+#a2BudgetAgenda .a2ba-service{padding:9px 0;border-bottom:1px solid #292f36}
+#a2BudgetAgenda .a2ba-service b{font-size:12px}
+#a2BudgetAgenda .a2ba-service p{font-size:11px;color:#9da3ab;white-space:pre-wrap;margin:4px 0 0;line-height:1.4}
+#a2BudgetAgenda .a2ba-total{display:flex;justify-content:space-between;padding-top:12px;font-weight:800;font-size:14px}
+#a2BudgetAgenda .a2ba-total strong{color:#f47b20;font-size:18px}
+.a2ba-editable{margin-top:13px!important}
+.a2ba-editable label{display:block;color:#9da3ab;font-size:11px;margin:11px 0 5px}
+.a2ba-editable input,.a2ba-editable textarea{width:100%;background:#0f1216;color:#f5f6f7;border:1px solid #343941;border-radius:10px;padding:12px;box-sizing:border-box}
+.a2ba-editable textarea{min-height:82px;resize:vertical}
+</style>
+<script id="a2-budget-derived-agenda-final">
+(function(){
+'use strict';
+if(window.__a2BudgetDerivedAgendaFinal)return;
+window.__a2BudgetDerivedAgendaFinal=true;
+const moneyA2=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const safeA2=v=>typeof esc==='function'?esc(String(v??'')):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const budgetRowsA2=b=>Array.isArray(b?.services)&&b.services.length?b.services:(b?.service?[{service:b.service,value:b.totalValue??b.value??0,description:b.description||''}]:[]);
+const budgetLabelA2=b=>String(b?.number||b?.budgetNumber||b?.id||'').replace(/^ORC-/i,'');
+function linkedA2(a){return a?.budgetId?budgets.find(b=>String(b.id)===String(a.budgetId)):null}
+function detailsA2(b){
+ const c=clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>String(x.name)===String(b.name));
+ const v=vehicles.find(x=>String(x.id)===String(b.vehicleId))||vehicles.find(x=>String(x.clientId)===String(c?.id)&&vehicleLabel(x.id)===b.car)||vehicles.find(x=>vehicleLabel(x.id)===b.car);
+ const rows=budgetRowsA2(b), total=Number(b.totalValue??b.value??rows.reduce((n,x)=>n+Number(x.value||0),0));
+ return {c,v,rows,total,service:rows.map(x=>x.service||x.name||'Serviço').join(' + ')||b.service||'Serviços do orçamento'};
+}
+window.a2AgendarSeguro=function(budgetId){
+ try{
+  const b=budgets.find(x=>String(x.id)===String(budgetId));
+  if(!b){alert('Orçamento não encontrado.');return;}
+  const existing=agenda.find(a=>String(a.budgetId||'')===String(b.id));
+  if(existing){window.openForm('agenda',existing.id);return;}
+  const d=detailsA2(b);
+  if(!d.c||!d.v){alert('Não foi possível localizar o cliente e o veículo deste orçamento. Confira o cadastro antes de agendar.');return;}
+  const a={id:uid(),budgetId:b.id,budgetNumber:budgetLabelA2(b),date:new Date().toISOString().slice(0,10),time:'08:00',clientId:d.c.id,client:d.c.name,vehicleId:d.v.id,car:vehicleLabel(d.v.id),service:d.service,services:d.rows.map(x=>({serviceId:x.serviceId||x.id||'',service:x.service||x.name||'Serviço',value:Number(x.value||0),description:x.description||''})),value:d.total,totalValue:d.total,status:'Agendado',notes:'',observations:'',estimatedDuration:b.estimatedDuration||''};
+  agenda.push(a);saveAll();renderAgenda();renderHome();go('agenda');window.openForm('agenda',a.id);showToast();
+ }catch(err){console.error('A2 agendamento vinculado:',err);alert('Não foi possível abrir o agendamento.');}
+};
+const previousOpen=window.openForm;
+window.openForm=function(type,id){
+ if(type!=='agenda')return previousOpen(type,id);
+ const a=agenda.find(x=>String(x.id)===String(id))||{};
+ const b=linkedA2(a);
+ if(!b)return previousOpen(type,id);
+ const d=detailsA2(b), date=a.date||new Date().toISOString().slice(0,10), time=a.time||'08:00';
+ go('form');
+ document.getElementById('formTitle').textContent=id?'Agendamento vinculado':'Novo agendamento';
+ const servicesHtml=d.rows.map(x=>'<div class="a2ba-service"><b>'+safeA2(x.service||x.name||'Serviço')+'</b>'+(x.description?'<p>'+safeA2(x.description)+'</p>':'')+'<div class="a2ba-line"><span>Valor</span><b>'+moneyA2(x.value)+'</b></div></div>').join('');
+ const number=budgetLabelA2(b);
+ document.getElementById('fields').innerHTML=
+ '<section id="a2BudgetAgenda"><div class="a2ba-head"><div><div class="a2ba-kicker">ORÇAMENTO VINCULADO</div><div class="a2ba-number">'+safeA2(number)+'</div></div><span class="a2ba-tag">● Vinculado</span></div>'+
+ '<div class="a2ba-section"><div class="a2ba-title">DADOS DO CLIENTE</div><div class="a2ba-line"><span>Cliente</span><b>'+safeA2(d.c?.name||b.name||'—')+'</b></div><div class="a2ba-line"><span>Veículo</span><b>'+safeA2(d.v?vehicleLabel(d.v.id):b.car||'—')+'</b></div></div>'+
+ '<div class="a2ba-section"><div class="a2ba-title">SERVIÇOS CONTRATADOS</div>'+servicesHtml+'<div class="a2ba-total"><span>TOTAL DO ORÇAMENTO</span><strong>'+moneyA2(d.total)+'</strong></div>'+(b.estimatedDuration?'<div class="a2ba-line"><span>Prazo estimado</span><b>'+safeA2(b.estimatedDuration)+'</b></div>':'')+'</div></section>'+
+ '<div class="a2ba-editable"><div class="a2ba-title">DEFINIR AGENDAMENTO</div><label>Data</label><input name="date" type="date" required value="'+safeA2(date)+'"><label>Horário</label><input name="time" type="time" required value="'+safeA2(time)+'"><label>Observações</label><textarea name="notes" placeholder="Observações sobre a data ou entrega...">'+safeA2(a.notes??a.observations??'')+'</textarea></div>'+
+ '<input type="hidden" name="type" value="agenda"><input type="hidden" name="id" value="'+safeA2(id||'')+'"><input type="hidden" name="budgetId" value="'+safeA2(b.id)+'">';
+};
+document.addEventListener('submit',function(e){
+ const form=e.target;
+ if(!(form instanceof HTMLFormElement)||form.querySelector('[name="type"]')?.value!=='agenda')return;
+ const data=Object.fromEntries(new FormData(form));
+ const old=agenda.find(x=>String(x.id)===String(data.id))||{};
+ const b=budgets.find(x=>String(x.id)===String(data.budgetId||old.budgetId||''));
+ if(!b)return;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ if(!data.date||!data.time){alert('Informe a data e o horário do agendamento.');return;}
+ const d=detailsA2(b);
+ if(!d.c||!d.v){alert('O cliente ou veículo do orçamento não foi localizado.');return;}
+ const a={...old,id:String(data.id||uid()),budgetId:b.id,budgetNumber:budgetLabelA2(b),date:String(data.date),time:String(data.time),clientId:d.c.id,client:d.c.name,vehicleId:d.v.id,car:vehicleLabel(d.v.id),service:d.service,serviceId:d.rows[0]?.serviceId||d.rows[0]?.id||'',serviceIds:d.rows.map(x=>x.serviceId||x.id||'').filter(Boolean),services:d.rows.map(x=>({serviceId:x.serviceId||x.id||'',service:x.service||x.name||'Serviço',value:Number(x.value||0),description:x.description||''})),value:d.total,totalValue:d.totalValue??d.total,status:old.status||'Agendado',notes:String(data.notes||''),observations:String(data.notes||''),estimatedDuration:b.estimatedDuration||old.estimatedDuration||'',orderId:old.orderId||''};
+ const i=agenda.findIndex(x=>String(x.id)===a.id);if(i>=0)agenda[i]=a;else agenda.push(a);
+ saveAll();go('agenda');renderAgenda();renderHome();showToast();
+},true);
+})();
+</script>
