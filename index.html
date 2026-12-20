@@ -2510,13 +2510,16 @@ function renderCalendar(targetId,compact){
 }
 function renderHomeCalendar(){
  let el=document.getElementById('a2HomeCalendar');
- if(!el){const home=document.getElementById('home'),anchor=home?.querySelector('#next7');if(!home||!anchor)return;el=document.createElement('div');el.id='a2HomeCalendar';el.className='a2cal';el.innerHTML='<b>CALENDÁRIO DE DISPONIBILIDADE</b>';anchor.insertAdjacentElement('afterend',el)}
+ if(!el){const home=document.getElementById('home');if(!home)return;const anchor=home.querySelector('#next7')||home.lastElementChild;el=document.createElement('div');el.id='a2HomeCalendar';el.className='a2cal';if(anchor)anchor.insertAdjacentElement('afterend',el);else home.appendChild(el)}
  renderCalendar('a2HomeCalendar',true);
 }
 function renderAgendaPanel(){
  const section=document.getElementById('agenda');if(!section)return;
+ const list=document.getElementById('agendaList');if(!list)return;
+ let controls=document.getElementById('a2AgendaControls');
+ if(!controls){controls=document.createElement('div');controls.id='a2AgendaControls';controls.className='a2cal-actions';controls.innerHTML='<button type="button" class="secondary" onclick="a2AgendaSettings()">⚙ Configurar expediente, almoço e folgas</button><button type="button" class="secondary" onclick="a2PublicCalendar()">Compartilhar disponibilidade</button>';list.insertAdjacentElement('beforebegin',controls)}
  let box=document.getElementById('a2AgendaCalendar');
- if(!box){box=document.createElement('div');box.id='a2AgendaCalendar';box.className='a2cal';const list=document.getElementById('agendaList');list?.insertAdjacentElement('beforebegin',box)}
+ if(!box){box=document.createElement('div');box.id='a2AgendaCalendar';box.className='a2cal';list.insertAdjacentElement('beforebegin',box)}
  renderCalendar('a2AgendaCalendar',false);
 }
 window.a2SelectCalendarDate=function(date){if(date<key(new Date()))return;selectedDate=date;renderCalendar('a2HomeCalendar',true);renderCalendar('a2AgendaCalendar',false)};
@@ -2526,7 +2529,7 @@ window.a2AgendaSettings=function(){
  const names=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
  let html='<div class="a2cal-settings"><b>EXPEDIENTE SEMANAL</b><p><small>Marque somente os dias em que você realmente atende. Os horários são editáveis; dias desmarcados não terão disponibilidade.</small></p>';
  names.forEach((name,i)=>{const w=cfg.week[i]||{};html+='<label><input type="checkbox" id="a2wd'+i+'" '+(cfg.week[i]?'checked':'')+'> '+name+'</label><div class="a2cal-row"><label>Abertura<input type="time" id="a2wo'+i+'" value="'+(w.open||'08:00')+'"></label><label>Fechamento<input type="time" id="a2wc'+i+'" value="'+(w.close||'18:00')+'"></label><label>Início almoço<input type="time" id="a2wb'+i+'" value="'+(w.breakStart||'')+'"></label><label>Fim almoço<input type="time" id="a2we'+i+'" value="'+(w.breakEnd||'')+'"></label></div>'});
- html+='<label>Intervalo entre horários<select id="a2step"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">60 minutos</option></select></label><label>Folgas e bloqueios (AAAA-MM-DD, separados por vírgula)<input id="a2blocked" value="'+esc(cfg.blocked.join(', '))+'"></label><div class="a2cal-actions"><button class="primary" onclick="a2SaveAgendaSettings()">Salvar expediente</button></div></div>';
+ html+='<label>Intervalo entre horários<select id="a2step"><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">60 minutos</option></select></label><label>Folgas e bloqueios (data AAAA-MM-DD ou período AAAA-MM-DD..AAAA-MM-DD, separados por vírgula)<input id="a2blocked" value="'+esc(cfg.blocked.join(', '))+'"></label><div class="a2cal-actions"><button class="primary" onclick="a2SaveAgendaSettings()">Salvar expediente</button></div></div>';
  document.getElementById('a2AgendaSettingsBox')?.remove();const div=document.createElement('div');div.id='a2AgendaSettingsBox';div.innerHTML=html;
  const section=document.getElementById('agenda');if(section)section.insertBefore(div,document.getElementById('a2AgendaCalendar')?.nextSibling||document.getElementById('agendaList'));
  document.getElementById('a2step').value=String(cfg.slotMinutes||30);div.scrollIntoView({behavior:'smooth',block:'start'});
@@ -2542,7 +2545,7 @@ window.a2SaveAgendaSettings=function(){
  }
  if(!Object.values(next).some(Boolean)){alert('Ative pelo menos um dia de atendimento.');return}
  cfg.week=next;cfg.slotMinutes=Number(document.getElementById('a2step').value)||30;
- cfg.blocked=[...new Set((document.getElementById('a2blocked').value||'').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))];cfg.configured=true;
+ cfg.blocked=[...new Set((document.getElementById('a2blocked').value||'').split(',').map(x=>x.trim()).filter(x=>{const p=x.split('..');return (p.length===1&&/^\d{4}-\d{2}-\d{2}$/.test(p[0]))||(p.length===2&&p.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d))&&p[0]<=p[1])}))];cfg.configured=true;
  save();document.getElementById('a2AgendaSettingsBox')?.remove();renderHomeCalendar();renderAgendaPanel();alert('Expediente salvo. A disponibilidade foi recalculada.');
 };
 window.a2PublicCalendar=function(){
