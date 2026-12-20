@@ -3128,39 +3128,33 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       e.stopImmediatePropagation();
       const id=String(d.id||'').trim()||uid();
       const old=agenda.find(x=>String(x.id)===id)||{};
-      const c=clients.find(x=>String(x.id)===String(d.clientId||''));
-      const v=vehicles.find(x=>String(x.id)===String(d.vehicleId||''));
-      const serviceIds=[...form.querySelectorAll('#agendaServicesList select[name="serviceIds"]')]
-        .map(x=>String(x.value||'').trim()).filter(Boolean);
-      const selectedServices=serviceIds.map(sid=>services.find(s=>String(s.id)===sid)).filter(Boolean);
+      const budgetId=String(d.budgetId||old.budgetId||'');
+      const linkedBudget=budgetId?budgets.find(x=>String(x.id)===budgetId):null;
 
       if(!d.date){alert('Informe a data do agendamento.');return;}
       if(!d.time){alert('Informe o horário do agendamento.');return;}
-      if(!c){alert('Selecione um cliente cadastrado.');return;}
-      if(!v){alert('Selecione um veículo cadastrado deste cliente.');return;}
-      if(String(v.clientId)!==String(c.id)){alert('O veículo selecionado não pertence ao cliente escolhido.');return;}
-      if(!selectedServices.length){alert('Selecione pelo menos um serviço cadastrado.');return;}
 
-      const total=selectedServices.reduce((sum,s)=>sum+Number(s.price||0),0);
-      const o={
-        ...old,
-        id,
-        date:String(d.date),
-        time:String(d.time),
-        clientId:c.id,
-        client:c.name,
-        vehicleId:v.id,
-        car:vehicleLabel(v.id),
-        serviceId:selectedServices[0].id,
-        service:selectedServices.map(s=>s.name).join(' + '),
-        serviceIds:selectedServices.map(s=>s.id),
-        services:selectedServices.map(s=>({id:s.id,name:s.name,price:Number(s.price||0)})),
-        value:total,
-        totalValue:total,
-        status:String(d.status||old.status||'Agendado'),
-        budgetId:old.budgetId||'',
-        orderId:old.orderId||''
-      };
+      let o;
+      if(linkedBudget){
+        const c=clients.find(x=>String(x.id)===String(linkedBudget.clientId))||clients.find(x=>x.name===linkedBudget.name);
+        const v=vehicles.find(x=>String(x.id)===String(linkedBudget.vehicleId))||vehicles.find(x=>x.clientId===c?.id&&vehicleLabel(x.id)===linkedBudget.car)||vehicles.find(x=>vehicleLabel(x.id)===linkedBudget.car);
+        if(!c||!v){alert('Não foi possível localizar o cliente e o veículo vinculados ao orçamento.');return;}
+        const rows=typeof rowsForBudget==='function'?rowsForBudget(linkedBudget):(linkedBudget.services||[{service:linkedBudget.service,value:linkedBudget.value}]);
+        const selectedServices=rows.map(x=>{const sv=services.find(s=>String(s.id)===String(x.serviceId))||services.find(s=>s.name===x.service);return {id:x.serviceId||sv?.id||'',name:x.service||sv?.name||'Serviço',price:Number(x.value||0),description:x.description||sv?.description||''};});
+        const total=Number(linkedBudget.totalValue??linkedBudget.value??selectedServices.reduce((sum,s)=>sum+s.price,0));
+        o={...old,id,date:String(d.date),time:String(d.time),notes:String(d.notes||''),clientId:c.id,client:c.name,vehicleId:v.id,car:vehicleLabel(v.id),serviceId:selectedServices[0]?.id||'',service:selectedServices.map(s=>s.name).join(' + '),serviceIds:selectedServices.map(s=>s.id).filter(Boolean),services:selectedServices,value:total,totalValue:total,budgetId:linkedBudget.id,status:String(d.status||old.status||'Agendado'),orderId:old.orderId||linkedBudget.orderId||''};
+      }else{
+        const c=clients.find(x=>String(x.id)===String(d.clientId||''));
+        const v=vehicles.find(x=>String(x.id)===String(d.vehicleId||''));
+        const serviceIds=[...form.querySelectorAll('#agendaServicesList select[name="serviceIds"]')].map(x=>String(x.value||'').trim()).filter(Boolean);
+        const selectedServices=serviceIds.map(sid=>services.find(s=>String(s.id)===sid)).filter(Boolean);
+        if(!c){alert('Selecione um cliente cadastrado.');return;}
+        if(!v){alert('Selecione um veículo cadastrado deste cliente.');return;}
+        if(String(v.clientId)!==String(c.id)){alert('O veículo selecionado não pertence ao cliente escolhido.');return;}
+        if(!selectedServices.length){alert('Selecione pelo menos um serviço cadastrado.');return;}
+        const total=selectedServices.reduce((sum,s)=>sum+Number(s.price||0),0);
+        o={...old,id,date:String(d.date),time:String(d.time),clientId:c.id,client:c.name,vehicleId:v.id,car:vehicleLabel(v.id),serviceId:selectedServices[0].id,service:selectedServices.map(s=>s.name).join(' + '),serviceIds:selectedServices.map(s=>s.id),services:selectedServices.map(s=>({id:s.id,name:s.name,price:Number(s.price||0)})),value:total,totalValue:total,status:String(d.status||old.status||'Agendado'),budgetId:'',orderId:old.orderId||''};
+      }
 
       const i=agenda.findIndex(x=>String(x.id)===id);
       if(i>=0)agenda[i]=o;else agenda.push(o);
