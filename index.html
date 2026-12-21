@@ -2061,10 +2061,11 @@ window.a2V9Ready=true;
 
 <!-- A2 Gestão — ajuste final da Agenda 01/10/2026 -->
 <style>
-.a2-agenda-datetime{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:100%;max-width:100%;}
-.a2-agenda-datetime label{margin:0;min-width:0}
-.a2-agenda-datetime label:nth-child(2){justify-self:end;width:100%;margin-left:auto}
-@media(max-width:360px){.a2-agenda-datetime{gap:3px}}
+.a2-agenda-datetime{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important;width:100%!important;max-width:100%!important;align-items:start!important}
+.a2-agenda-datetime>label{display:block!important;min-width:0!important;width:100%!important;margin:0!important;justify-self:stretch!important}
+.a2-agenda-datetime>label input{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;padding:10px 8px!important;font-size:13px!important}
+.a2-agenda-datetime>label:nth-child(2){justify-self:stretch!important;margin:0!important}
+@media(max-width:360px){.a2-agenda-datetime{gap:5px!important}.a2-agenda-datetime>label input{font-size:12px!important;padding:9px 5px!important}}
 .a2-agenda-services-block{margin-top:4px}
 .a2-agenda-services-title{font-size:13px;font-weight:700;margin-bottom:7px}
 .a2-agenda-service-row{display:grid;grid-template-columns:minmax(0,1fr) 82px 32px;gap:7px;align-items:end;margin-bottom:8px}
@@ -2160,12 +2161,14 @@ const agendaBudgetStyle=document.createElement('style');agendaBudgetStyle.textCo
 .a2-agenda-total{display:flex;justify-content:space-between;align-items:center;padding-top:11px;margin-top:6px;font-size:13px}
 .a2-agenda-total b{color:#f47b20;font-size:16px}`;document.head.appendChild(agendaBudgetStyle);
   let agendaPendingBudgetId='';
+  window.a2AgendaPendingBudgetId='';
   window.a2AgendarSeguro=function(id){
     const b=budgets.find(x=>String(x.id)===String(id));
     if(!b){alert('Orçamento não encontrado.');return;}
     const existing=agenda.find(x=>String(x.budgetId)===String(b.id));
-    if(existing){agendaPendingBudgetId='';window.openForm('agenda',existing.id);return;}
+    if(existing){agendaPendingBudgetId='';window.a2AgendaPendingBudgetId='';window.openForm('agenda',existing.id);return;}
     agendaPendingBudgetId=String(b.id);
+    window.a2AgendaPendingBudgetId=String(b.id);
     window.openForm('agenda','');
   };
   const agendaPreviousOpenForm=window.openForm;
@@ -2173,7 +2176,7 @@ const agendaBudgetStyle=document.createElement('style');agendaBudgetStyle.textCo
     if(type!=='agenda') return agendaPreviousOpenForm(type,id);
     go('form');
     const o=agenda.find(x=>x.id===id)||{};
-    const linkedBudgetId=o.budgetId||agendaPendingBudgetId;
+    const linkedBudgetId=o.budgetId||agendaPendingBudgetId||window.a2AgendaPendingBudgetId||'';
     const b=linkedBudgetId?budgets.find(x=>String(x.id)===String(linkedBudgetId)):null;
     const c=b?(clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>x.name===b.name)):clients.find(x=>String(x.id)===String(o.clientId))||clients.find(x=>x.name===o.client);
     const v=b?(vehicles.find(x=>String(x.id)===String(b.vehicleId))||vehicles.find(x=>x.clientId===c?.id&&vehicleLabel(x.id)===b.car)):vehicles.find(x=>String(x.id)===String(o.vehicleId));
@@ -2211,7 +2214,7 @@ const agendaBudgetStyle=document.createElement('style');agendaBudgetStyle.textCo
     if(d.type!=='agenda') return agendaPreviousSaveForm(e);
     e.preventDefault();
     const old=agenda.find(x=>String(x.id)===String(d.id));
-    const budgetId=d.budgetId||old?.budgetId||'';
+    const budgetId=d.budgetId||old?.budgetId||agendaPendingBudgetId||window.a2AgendaPendingBudgetId||'';
     const b=budgetId?budgets.find(x=>String(x.id)===String(budgetId)):null;
     if(b){
       const c=clients.find(x=>String(x.id)===String(b.clientId))||clients.find(x=>x.name===b.name);
@@ -2228,6 +2231,7 @@ const agendaBudgetStyle=document.createElement('style');agendaBudgetStyle.textCo
       else{alert('Este agendamento precisa estar vinculado a um orçamento. Abra o agendamento pelo botão Agendar dentro do orçamento.');return;}
     }
     agendaPendingBudgetId='';
+    window.a2AgendaPendingBudgetId='';
     saveAll();
     go('agenda');
     renderAgenda();
