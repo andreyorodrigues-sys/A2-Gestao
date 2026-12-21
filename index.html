@@ -2059,6 +2059,47 @@ window.a2V9Ready=true;
 
 </script>
 
+<style id="a2-agenda-datetime-compact-fix">
+/* Data e horário lado a lado, limitados à largura interna do formulário. */
+.view .form .a2-agenda-datetime{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+  column-gap:8px!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+}
+.view .form .a2-agenda-datetime>label{
+  display:block!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+.view .form .a2-agenda-datetime>label>input{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:40px!important;
+  min-height:40px!important;
+  padding:6px 4px!important;
+  margin:5px 0 0!important;
+  box-sizing:border-box!important;
+  font-size:11px!important;
+  line-height:1.2!important;
+  letter-spacing:-.2px!important;
+}
+@media(max-width:390px){
+  .view .form .a2-agenda-datetime{column-gap:6px!important}
+  .view .form .a2-agenda-datetime>label{font-size:10px!important;line-height:1.25!important}
+  .view .form .a2-agenda-datetime>label>input{font-size:10px!important;padding:5px 3px!important}
+}
+</style>
 <!-- A2 Gestão — ajuste final da Agenda 01/10/2026 -->
 <style>
 .a2-agenda-datetime{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important;width:100%!important;max-width:100%!important;align-items:start!important}
