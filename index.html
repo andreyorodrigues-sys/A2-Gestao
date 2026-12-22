@@ -2222,8 +2222,7 @@ const agendaBudgetStyle=document.createElement('style');agendaBudgetStyle.textCo
     const rows=b?(typeof rowsForBudget==='function'?rowsForBudget(b):(b.services||[{service:b.service,value:b.value}])):[];
     const serviceRows=rows.map(x=>{
       const sv=services.find(z=>String(z.id)===String(x.serviceId))||services.find(z=>z.name===x.service);
-      const desc=x.description||sv?.description||'';
-      return '<div class="a2-agenda-readonly-row"><b>'+esc(x.service||sv?.name||'Serviço')+'</b><span>'+money(x.value||0)+'</span>'+(desc?'<small>'+esc(desc).replace(/\\n/g,'<br>')+'</small>':'')+'</div>';
+      return '<div class="a2-agenda-readonly-row"><b>'+esc(x.service||sv?.name||'Serviço')+'</b><span>'+money(x.value||0)+'</span></div>';
     }).join('');
     const total=Number(b?.totalValue??b?.value??rows.reduce((sum,x)=>sum+Number(x.value||0),0));
     document.getElementById('formTitle').textContent=id?'Editar agendamento':'Novo agendamento';
