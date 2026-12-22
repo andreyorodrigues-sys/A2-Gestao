@@ -2484,6 +2484,40 @@ const agendaBudgetStyle=document.createElement('style');agendaBudgetStyle.textCo
 }
 </style>
 
+
+<style id="a2-agenda-datetime-override-final">
+/* Corrige o conflito das regras antigas e limita a altura dos dois campos da Agenda. */
+.a2-agenda-datetime > label > input[name="date"],
+.a2-agenda-datetime > label > input[name="time"]{
+  display:block!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  height:26px!important;
+  min-height:26px!important;
+  max-height:26px!important;
+  padding:0 3px!important;
+  margin:4px 0 0!important;
+  font-size:11px!important;
+  line-height:24px!important;
+  -webkit-appearance:none!important;
+  appearance:none!important;
+}
+.a2-agenda-datetime > label > input[name="date"]::-webkit-date-and-time-value,
+.a2-agenda-datetime > label > input[name="time"]::-webkit-date-and-time-value{
+  height:24px!important;
+  min-height:0!important;
+  line-height:24px!important;
+  margin:0!important;
+  padding:0!important;
+}
+.a2-agenda-datetime > label > input[name="date"]::-webkit-datetime-edit,
+.a2-agenda-datetime > label > input[name="time"]::-webkit-datetime-edit,
+.a2-agenda-datetime > label > input[name="date"]::-webkit-datetime-edit-fields-wrapper,
+.a2-agenda-datetime > label > input[name="time"]::-webkit-datetime-edit-fields-wrapper{
+  padding:0!important;
+}
+</style>
+
 </body></html>`;
     popup.document.open();
     popup.document.write(html);
