@@ -2485,38 +2485,6 @@ const agendaBudgetStyle=document.createElement('style');agendaBudgetStyle.textCo
 </style>
 
 
-<style id="a2-agenda-datetime-override-final">
-/* Corrige o conflito das regras antigas e limita a altura dos dois campos da Agenda. */
-.a2-agenda-datetime > label > input[name="date"],
-.a2-agenda-datetime > label > input[name="time"]{
-  display:block!important;
-  box-sizing:border-box!important;
-  width:100%!important;
-  height:26px!important;
-  min-height:26px!important;
-  max-height:26px!important;
-  padding:0 3px!important;
-  margin:4px 0 0!important;
-  font-size:11px!important;
-  line-height:24px!important;
-  -webkit-appearance:none!important;
-  appearance:none!important;
-}
-.a2-agenda-datetime > label > input[name="date"]::-webkit-date-and-time-value,
-.a2-agenda-datetime > label > input[name="time"]::-webkit-date-and-time-value{
-  height:24px!important;
-  min-height:0!important;
-  line-height:24px!important;
-  margin:0!important;
-  padding:0!important;
-}
-.a2-agenda-datetime > label > input[name="date"]::-webkit-datetime-edit,
-.a2-agenda-datetime > label > input[name="time"]::-webkit-datetime-edit,
-.a2-agenda-datetime > label > input[name="date"]::-webkit-datetime-edit-fields-wrapper,
-.a2-agenda-datetime > label > input[name="time"]::-webkit-datetime-edit-fields-wrapper{
-  padding:0!important;
-}
-</style>
 
 </body></html>`;
     popup.document.open();
@@ -4468,6 +4436,41 @@ document.getElementById('a2RepStart').disabled=true;document.getElementById('a2R
 populate();render();
 })();
 </script>
+
+<style id="a2-agenda-datetime-live-fix">
+/* Regra no documento principal (fora do HTML temporário de impressão). */
+.view.active .form .a2-agenda-datetime > label > input[name="date"],
+.view.active .form .a2-agenda-datetime > label > input[name="time"]{
+  display:block!important;
+  width:100%!important;
+  height:28px!important;
+  min-height:28px!important;
+  max-height:28px!important;
+  box-sizing:border-box!important;
+  padding:0 3px!important;
+  margin:3px 0 0!important;
+  font-size:11px!important;
+  line-height:26px!important;
+  -webkit-appearance:none!important;
+  appearance:none!important;
+  border-radius:7px!important;
+}
+.view.active .form .a2-agenda-datetime > label > input[name="date"]::-webkit-date-and-time-value,
+.view.active .form .a2-agenda-datetime > label > input[name="time"]::-webkit-date-and-time-value{
+  height:26px!important;
+  min-height:0!important;
+  line-height:26px!important;
+  padding:0!important;
+  margin:0!important;
+}
+.view.active .form .a2-agenda-datetime > label > input[name="date"]::-webkit-datetime-edit,
+.view.active .form .a2-agenda-datetime > label > input[name="time"]::-webkit-datetime-edit,
+.view.active .form .a2-agenda-datetime > label > input[name="date"]::-webkit-datetime-edit-fields-wrapper,
+.view.active .form .a2-agenda-datetime > label > input[name="time"]::-webkit-datetime-edit-fields-wrapper{
+  padding:0!important;
+}
+</style>
+
 </body></html>
 
 
