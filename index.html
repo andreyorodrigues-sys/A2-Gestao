@@ -3410,22 +3410,36 @@ function saveCatalogPDF(){
   const page=document.querySelector('.page');
   const button=document.querySelector('.print');
   if(!page){alert('Não foi possível localizar o catálogo.');return;}
-  if(!window.html2pdf){alert('A ferramenta de PDF não carregou. Verifique a conexão e tente novamente.');return;}
-  button.disabled=true;button.textContent='Gerando PDF...';
   const paper=document.getElementById('paperSize')?.value||'a4';
   const scale=parseFloat(document.getElementById('textScale')?.value||'1');
   const textNodes=page.querySelectorAll('h1,h2,h3,p,small,.brand-name,.tagline,.footer,.cta');
   const originalStyles=[];
+  const restore=function(){
+    originalStyles.forEach(([el,fontSize,lineHeight])=>{el.style.fontSize=fontSize;el.style.lineHeight=lineHeight;});
+    if(button){button.disabled=false;button.textContent='Gerar PDF sem endereço';}
+  };
+  if(!window.html2pdf){
+    if(button){button.disabled=true;button.textContent='Abrindo impressão...';}
+    restore();
+    window.print();
+    return;
+  }
+  if(button){button.disabled=true;button.textContent='Gerando PDF...';}
   textNodes.forEach(el=>{originalStyles.push([el,el.style.fontSize,el.style.lineHeight]);const computed=getComputedStyle(el);const size=parseFloat(computed.fontSize);if(Number.isFinite(size))el.style.fontSize=(size*scale)+'px';});
   const options={margin:[8,8,10,8],filename:'Catalogo-de-Servicos-A2.pdf',image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollY:0},jsPDF:{unit:'mm',format:paper,orientation:'portrait'},pagebreak:{mode:['css','legacy']}};
-  const oldTools=document.querySelector('.tools');
   html2pdf().set(options).from(page).toPdf().get('pdf').then(function(pdf){
+    restore();
     const blob=pdf.output('blob');
     const url=URL.createObjectURL(blob);
-    const link=document.createElement('a');link.href=url;link.download='Catalogo-de-Servicos-A2.pdf';link.target='_blank';document.body.appendChild(link);link.click();link.remove();
-    originalStyles.forEach(([el,fontSize,lineHeight])=>{el.style.fontSize=fontSize;el.style.lineHeight=lineHeight;});
-    setTimeout(function(){button.disabled=false;button.textContent='Gerar PDF sem endereço';},1000);
-  }).catch(function(err){console.error(err);originalStyles.forEach(([el,fontSize,lineHeight])=>{el.style.fontSize=fontSize;el.style.lineHeight=lineHeight;});alert('Não foi possível gerar o PDF. Tente novamente.');button.disabled=false;button.textContent='Gerar PDF sem endereço';});
+    const opened=window.open(url,'_blank');
+    if(!opened)window.location.href=url;
+    setTimeout(function(){URL.revokeObjectURL(url);},60000);
+  }).catch(function(err){
+    console.error(err);
+    restore();
+    alert('Não foi possível gerar o PDF automaticamente. Vamos abrir a impressão para você salvar como PDF.');
+    window.print();
+  });
 }
 <\/script>
 
