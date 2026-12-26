@@ -3414,29 +3414,26 @@ function saveCatalogPDF(){
   const scale=parseFloat(document.getElementById('textScale')?.value||'1');
   const textNodes=page.querySelectorAll('h1,h2,h3,p,small,.brand-name,.tagline,.footer,.cta');
   const originalStyles=[];
+  const pdfWindow=window.open('about:blank','_blank');
   const restore=function(){
     originalStyles.forEach(([el,fontSize,lineHeight])=>{el.style.fontSize=fontSize;el.style.lineHeight=lineHeight;});
     if(button){button.disabled=false;button.textContent='Gerar/Enviar PDF';}
   };
-  if(!window.html2pdf){window.print();return;}
+  if(!window.html2pdf){if(pdfWindow)pdfWindow.close();window.print();return;}
   if(button){button.disabled=true;button.textContent='Gerando PDF...';}
   textNodes.forEach(el=>{originalStyles.push([el,el.style.fontSize,el.style.lineHeight]);const computed=getComputedStyle(el);const size=parseFloat(computed.fontSize);if(Number.isFinite(size))el.style.fontSize=(size*scale)+'px';});
   const options={margin:[8,8,10,8],filename:'Catalogo-de-Servicos-A2.pdf',image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollY:0},jsPDF:{unit:'mm',format:paper,orientation:'portrait'},pagebreak:{mode:['css','legacy']}};
-  html2pdf().set(options).from(page).toPdf().get('pdf').then(async function(pdf){
+  html2pdf().set(options).from(page).toPdf().get('pdf').then(function(pdf){
     const blob=pdf.output('blob');
-    const file=new File([blob],'Catalogo-de-Servicos-A2.pdf',{type:'application/pdf'});
-    restore();
-    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-      try{await navigator.share({files:[file],title:'Catálogo de Serviços A2'});return;}
-      catch(err){if(err&&err.name==='AbortError')return;console.warn('Compartilhamento indisponível:',err);}
-    }
     const url=URL.createObjectURL(blob);
-    const opened=window.open(url,'_blank');
-    if(!opened)window.location.href=url;
+    restore();
+    if(pdfWindow&&!pdfWindow.closed){pdfWindow.location.href=url;}
+    else{window.location.href=url;}
     setTimeout(function(){URL.revokeObjectURL(url);},120000);
   }).catch(function(err){
     console.error(err);
     restore();
+    if(pdfWindow&&!pdfWindow.closed)pdfWindow.close();
     alert('Não foi possível gerar o PDF automaticamente. Vamos abrir a impressão para você salvar ou compartilhar como PDF.');
     window.print();
   }).finally(function(){restore();});
